@@ -1,0 +1,10 @@
+# Benchmark: kovasznay; method: rar_fixed
+# Provenance: src/training/vara_trainer.py:_resample_rar_batch
+# Inherits frozen benchmark scientific config via --benchmark.
+# Development defaults; final runs require audited freeze.
+checkpoint_every: 100
+rad:
+  k: 1.0
+  c: 1.0
+  candidate_pool: 10000
+  chunk_size: 1024

@@ -1,0 +1,8 @@
+# Benchmark: allen_cahn; method: self_adaptive
+# Provenance: https://github.com/levimcclenny/SA-PINNs
+# Inherits frozen benchmark scientific config via --benchmark.
+# Development defaults; final runs require audited freeze.
+checkpoint_every: 100
+self_adaptive:
+  lr: 0.005
+  initial_scale: 100.0

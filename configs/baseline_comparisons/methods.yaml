@@ -1,0 +1,26 @@
+# Development defaults, not a completed tuning freeze. All methods inherit the
+# identical benchmark config; scientific config overrides are refused.
+checkpoint_every: 100
+ropinn:
+  # Official 1d_reaction_region_optimization.py argparse defaults.
+  initial_region: 0.0001
+  sample_num: 1
+  past_iterations: 10
+rad:
+  # Wu et al. density p ~ |r|^k / mean(|r|^k) + c.
+  k: 1.0
+  c: 1.0
+  candidate_pool: 10000
+  chunk_size: 1024
+relobralo:
+  # Official relative_balancing/src/train.py defaults; stochastic rho exposed.
+  temperature: 1.0
+  alpha: 0.999
+  random_lookback_probability: 1.0
+self_adaptive:
+  # McClenny & Braga-Neto quadratic-mask Allen–Cahn example.
+  lr: 0.005
+  initial_scale: 100.0
+gpinn:
+  # Development choice; requires bounded pilot, not claimed official universal default.
+  weight: 0.01

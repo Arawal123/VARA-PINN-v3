@@ -1,0 +1,5 @@
+# Benchmark: allen_cahn; method: vanilla
+# Provenance: frozen V2 vanilla trainers
+# Inherits frozen benchmark scientific config via --benchmark.
+# Development defaults; final runs require audited freeze.
+checkpoint_every: 100

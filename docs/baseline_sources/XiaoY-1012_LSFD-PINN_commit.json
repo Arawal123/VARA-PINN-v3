@@ -1,0 +1,101 @@
+{
+  "sha": "2041117bf02df0e98ce8310c4fb868771f42cacd",
+  "node_id": "C_kwDOOWl5SNoAKDIwNDExMTdiZjAyZGYwZTk4Y2U4MzEwYzRmYjg2ODc3MWY0MmNhY2Q",
+  "commit": {
+    "author": {
+      "name": "XiaoY-1012",
+      "email": "76159157+XiaoY-1012@users.noreply.github.com",
+      "date": "2025-04-09T10:39:21Z"
+    },
+    "committer": {
+      "name": "GitHub",
+      "email": "noreply@github.com",
+      "date": "2025-04-09T10:39:21Z"
+    },
+    "message": "Update README.md",
+    "tree": {
+      "sha": "af48da485a21685ba6f174b5a4f058e3fbbd1bf1",
+      "url": "https://api.github.com/repos/XiaoY-1012/LSFD-PINN/git/trees/af48da485a21685ba6f174b5a4f058e3fbbd1bf1"
+    },
+    "url": "https://api.github.com/repos/XiaoY-1012/LSFD-PINN/git/commits/2041117bf02df0e98ce8310c4fb868771f42cacd",
+    "comment_count": 0,
+    "verification": {
+      "verified": true,
+      "reason": "valid",
+      "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJn9k5aCRC1aQ7uu5UhlAAAPYoQAKsa0NFimZ9ynbQzM6T9UKqA\n6Mu99F1OMxoQAEySFCTqX22tqCFDcVuIR6zFvfETiskphdSz4IzXfFDeuB6NmGEl\nnpVg8ylaPXKdbRVR4pW4GEBx1AU1YOK50DyYDPrZMYC8LOXvXBKVEX3cR0cqZJt4\nob5DH2vY098Smeyofqh58da10B2tu+uyIvPsJb3KRQC109rz44q+far3OHLUzws7\nfXX0/oLnpG9+EVxRUbGFUZJdFq56ObZHdgk45dGzOhVs/RWTY2SjrD4BPE3qRJK0\nTX4hW/nxpE2Fpdm/b43iOUza+4cKrjzGiEaiqAjIplISMZjy9PB4/xir9wv/kwqk\nMcuYAmJn84c+GlKhpHxvMIjsRehZCeLfwPrs8HlS0mi6urKDO5fpZAvnZsDivwSg\nRQAebJ3EqFlg/+14GGVMecDsaBP+21+urAb4HfADVZqAdgVRCJ/4M3cKXx2lUvYi\nJTgA7o0JKKjLotg92IrKgjtFeMqf228IhVB9kMwBIB9iJkm7N6PO5faY1n5Yk0jF\n30FKh/GvAimLhGg7puyuF+i51O/MGX/z4ybJfQTXAogZ6AmQQGzrcearAtrjDqni\nD1bmR3UO3rb8zlLW+OgKjziljCqAAxFDEw4Y6WnJGtYJessCbNV9Sly5SX5q1yvB\nEkeqp9MmwU+Yr8Vqnu/d\n=gKuh\n-----END PGP SIGNATURE-----\n",
+      "payload": "tree af48da485a21685ba6f174b5a4f058e3fbbd1bf1\nparent 108c18f6ea86b457f8e65f608d6a5ae4fc3f2aa3\nauthor XiaoY-1012 <76159157+XiaoY-1012@users.noreply.github.com> 1744195161 +0800\ncommitter GitHub <noreply@github.com> 1744195161 +0800\n\nUpdate README.md",
+      "verified_at": "2025-04-09T10:44:25Z"
+    }
+  },
+  "url": "https://api.github.com/repos/XiaoY-1012/LSFD-PINN/commits/2041117bf02df0e98ce8310c4fb868771f42cacd",
+  "html_url": "https://github.com/XiaoY-1012/LSFD-PINN/commit/2041117bf02df0e98ce8310c4fb868771f42cacd",
+  "comments_url": "https://api.github.com/repos/XiaoY-1012/LSFD-PINN/commits/2041117bf02df0e98ce8310c4fb868771f42cacd/comments",
+  "author": {
+    "login": "XiaoY-1012",
+    "id": 76159157,
+    "node_id": "MDQ6VXNlcjc2MTU5MTU3",
+    "avatar_url": "https://avatars.githubusercontent.com/u/76159157?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/XiaoY-1012",
+    "html_url": "https://github.com/XiaoY-1012",
+    "followers_url": "https://api.github.com/users/XiaoY-1012/followers",
+    "following_url": "https://api.github.com/users/XiaoY-1012/following{/other_user}",
+    "gists_url": "https://api.github.com/users/XiaoY-1012/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/XiaoY-1012/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/XiaoY-1012/subscriptions",
+    "organizations_url": "https://api.github.com/users/XiaoY-1012/orgs",
+    "repos_url": "https://api.github.com/users/XiaoY-1012/repos",
+    "events_url": "https://api.github.com/users/XiaoY-1012/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/XiaoY-1012/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "committer": {
+    "login": "web-flow",
+    "id": 19864447,
+    "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+    "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/web-flow",
+    "html_url": "https://github.com/web-flow",
+    "followers_url": "https://api.github.com/users/web-flow/followers",
+    "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+    "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+    "organizations_url": "https://api.github.com/users/web-flow/orgs",
+    "repos_url": "https://api.github.com/users/web-flow/repos",
+    "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/web-flow/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "parents": [
+    {
+      "sha": "108c18f6ea86b457f8e65f608d6a5ae4fc3f2aa3",
+      "url": "https://api.github.com/repos/XiaoY-1012/LSFD-PINN/commits/108c18f6ea86b457f8e65f608d6a5ae4fc3f2aa3",
+      "html_url": "https://github.com/XiaoY-1012/LSFD-PINN/commit/108c18f6ea86b457f8e65f608d6a5ae4fc3f2aa3"
+    }
+  ],
+  "stats": {
+    "total": 24,
+    "additions": 12,
+    "deletions": 12
+  },
+  "files": [
+    {
+      "sha": "fb2992fd8224dca9d6afab1faa892c559b1263a7",
+      "filename": "README.md",
+      "status": "modified",
+      "additions": 12,
+      "deletions": 12,
+      "changes": 24,
+      "blob_url": "https://github.com/XiaoY-1012/LSFD-PINN/blob/2041117bf02df0e98ce8310c4fb868771f42cacd/README.md",
+      "raw_url": "https://github.com/XiaoY-1012/LSFD-PINN/raw/2041117bf02df0e98ce8310c4fb868771f42cacd/README.md",
+      "contents_url": "https://api.github.com/repos/XiaoY-1012/LSFD-PINN/contents/README.md?ref=2041117bf02df0e98ce8310c4fb868771f42cacd",
+      "patch": "@@ -3,15 +3,15 @@ Supplementary code for the publication: \"Xiao Y, Yang L M, Shu C, et al. Least-s\n # Abstract\n In this work, a least-square finite difference-based physics-informed neural network (LSFD-PINN) is proposed to simulate steady incompressible flows. The original PINN employs the automatic differentiation (AD) method to compute differential operators. However, the AD method, which is essentially based on the chain rule, requires a series of matrix operations to obtain derivatives during the training process. This may reduce computational efficiency, especially for large-scale networks. Additionally, the AD method still needs to compute lower-order derivative terms even if the partial differential equation (PDE) involves only higher-order derivatives, leading to unnecessary calculations. Although conventional finite difference (FD) methods can effectively mitigate these limitations, they only consider information in a single direction. Moreover, they require introducing extra virtual collocation points for each collocation point to assist in computing differential operators when using randomly distributed collocation points. This increases the computational effort and storage requirements, especially in scenarios involving high-order discretization schemes or a large number of collocation points. To address these issues, we introduced the least squares finite difference (LSFD) method to calculate the differential operators required in PINN. Compared to the AD method, the LSFD method relies only on the network's output for calculating derivatives, thus avoiding a series of matrix operations. In comparison to the FD method, the LSFD not only considers multi-directional information but also can be applied to random point distributions without the need for introducing virtual points. To demonstrate its effectiveness, LSFD-PINN is tested on representative problems such as lid-driven cavity flow, flow around a backward-facing step, and flow around a circular cylinder in a pipe. Numerical results indicate that LSFD-PINN achieves satisfactory accuracy without any labeled data, significantly outperforming AD-PINN and FD-PINN, especially in high Reynolds number flows. Additionally, the computational efficiency of LSFD-PINN is superior to that of AD-PINN.\n # Citation\n-@article{XIAO202433,\n-title = {Least-square finite difference-based physics-informed neural network for steady incompressible flows},\n-journal = {Computers & Mathematics with Applications},\n-volume = {175},\n-pages = {33-48},\n-year = {2024},\n-issn = {0898-1221},\n-doi = {https://doi.org/10.1016/j.camwa.2024.08.035},\n-url = {https://www.sciencedirect.com/science/article/pii/S0898122124004024},\n-author = {Y. Xiao and L.M. Yang and C. Shu and H. Dong and Y.J. Du and Y.X. Song},\n-keywords = {Physics-informed neural network, Steady incompressible flows, Least-square finite difference, Automatic differentiation method}\n-}\n+@article{XIAO202433,<br>\n+title = {Least-square finite difference-based physics-informed neural network for steady incompressible flows},<br>\n+journal = {Computers & Mathematics with Applications},<br>\n+volume = {175},<br>\n+pages = {33-48},<br>\n+year = {2024},<br>\n+issn = {0898-1221},<br>\n+doi = {https://doi.org/10.1016/j.camwa.2024.08.035},<br>\n+url = {https://www.sciencedirect.com/science/article/pii/S0898122124004024},<br>\n+author = {Y. Xiao and L.M. Yang and C. Shu and H. Dong and Y.J. Du and Y.X. Song},<br>\n+keywords = {Physics-informed neural network, Steady incompressible flows, Least-square finite difference, Automatic differentiation method}<br>\n+}<br>"
+    }
+  ]
+}

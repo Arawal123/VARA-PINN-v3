@@ -1,0 +1,7 @@
+# Benchmark: allen_cahn; method: gpinn
+# Provenance: https://doi.org/10.1016/j.cma.2022.114823
+# Inherits frozen benchmark scientific config via --benchmark.
+# Development defaults; final runs require audited freeze.
+checkpoint_every: 100
+gpinn:
+  weight: 0.01

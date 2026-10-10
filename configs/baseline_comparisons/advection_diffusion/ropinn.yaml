@@ -1,0 +1,9 @@
+# Benchmark: advection_diffusion; method: ropinn
+# Provenance: https://github.com/thuml/RoPINN
+# Inherits frozen benchmark scientific config via --benchmark.
+# Development defaults; final runs require audited freeze.
+checkpoint_every: 100
+ropinn:
+  initial_region: 0.0001
+  sample_num: 1
+  past_iterations: 10

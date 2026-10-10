@@ -1,0 +1,9 @@
+{
+  "benchmark": "kovasznay",
+  "policy_hash": "REPLACE_WITH_HASH_AFTER_REVIEWED_PILOTS",
+  "controller_frozen": false,
+  "pilot_audit_complete": false,
+  "development_seeds": [1000, 1001],
+  "ad_protocol_frozen": false,
+  "tuning_ledger": "PATH_TO_ALL_SUCCESSFUL_AND_UNSUCCESSFUL_PILOTS"
+}

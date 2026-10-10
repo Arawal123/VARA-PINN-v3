@@ -21,3 +21,14 @@ experiments/tables/*
 !experiments/figures/.gitkeep
 !experiments/tables/.gitkeep
 
+# Isolated modern-baseline development and scientific outputs.
+experiments/baseline_dev_*/
+experiments/v2_modern_*/
+experiments/v2_modern_*.json
+v2_modern_*.zip
+
+# Downloaded upstream sources are inspection caches; hashes/URLs are tracked.
+docs/baseline_sources/*.py
+docs/baseline_sources/*.ipynb
+docs/baseline_sources/*.pdf
+

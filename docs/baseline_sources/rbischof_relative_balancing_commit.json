@@ -1,0 +1,78 @@
+{
+  "sha": "b3c76d2bed7c6bebb2e2628575008a04858472cf",
+  "node_id": "C_kwDOFjfGMtoAKGIzYzc2ZDJiZWQ3YzZiZWJiMmUyNjI4NTc1MDA4YTA0ODU4NDcyY2Y",
+  "commit": {
+    "author": {
+      "name": "Rafael Bischof",
+      "email": "rafael.bischof@sdsc.ethz.ch",
+      "date": "2022-11-15T12:52:02Z"
+    },
+    "committer": {
+      "name": "Rafael Bischof",
+      "email": "rafael.bischof@sdsc.ethz.ch",
+      "date": "2022-11-15T12:52:02Z"
+    },
+    "message": "Merge branch 'main' of github.com:rbischof/relative_balancing",
+    "tree": {
+      "sha": "d8e42f534187dff85b5d0b06ab4396fe5b14d3c1",
+      "url": "https://api.github.com/repos/rbischof/relative_balancing/git/trees/d8e42f534187dff85b5d0b06ab4396fe5b14d3c1"
+    },
+    "url": "https://api.github.com/repos/rbischof/relative_balancing/git/commits/b3c76d2bed7c6bebb2e2628575008a04858472cf",
+    "comment_count": 0,
+    "verification": {
+      "verified": false,
+      "reason": "unsigned",
+      "signature": null,
+      "payload": null,
+      "verified_at": null
+    }
+  },
+  "url": "https://api.github.com/repos/rbischof/relative_balancing/commits/b3c76d2bed7c6bebb2e2628575008a04858472cf",
+  "html_url": "https://github.com/rbischof/relative_balancing/commit/b3c76d2bed7c6bebb2e2628575008a04858472cf",
+  "comments_url": "https://api.github.com/repos/rbischof/relative_balancing/commits/b3c76d2bed7c6bebb2e2628575008a04858472cf/comments",
+  "author": null,
+  "committer": null,
+  "parents": [
+    {
+      "sha": "a4de4a32435f08efe9152402a1a04da87b3b0a99",
+      "url": "https://api.github.com/repos/rbischof/relative_balancing/commits/a4de4a32435f08efe9152402a1a04da87b3b0a99",
+      "html_url": "https://github.com/rbischof/relative_balancing/commit/a4de4a32435f08efe9152402a1a04da87b3b0a99"
+    },
+    {
+      "sha": "8e5b187a8d70cade08f6e7483a1f25aabaa63212",
+      "url": "https://api.github.com/repos/rbischof/relative_balancing/commits/8e5b187a8d70cade08f6e7483a1f25aabaa63212",
+      "html_url": "https://github.com/rbischof/relative_balancing/commit/8e5b187a8d70cade08f6e7483a1f25aabaa63212"
+    }
+  ],
+  "stats": {
+    "total": 14,
+    "additions": 7,
+    "deletions": 7
+  },
+  "files": [
+    {
+      "sha": "630f1d0edb472374176dceed5c9b41bd6eb2a5dc",
+      "filename": ".gitignore",
+      "status": "modified",
+      "additions": 1,
+      "deletions": 1,
+      "changes": 2,
+      "blob_url": "https://github.com/rbischof/relative_balancing/blob/b3c76d2bed7c6bebb2e2628575008a04858472cf/.gitignore",
+      "raw_url": "https://github.com/rbischof/relative_balancing/raw/b3c76d2bed7c6bebb2e2628575008a04858472cf/.gitignore",
+      "contents_url": "https://api.github.com/repos/rbischof/relative_balancing/contents/.gitignore?ref=b3c76d2bed7c6bebb2e2628575008a04858472cf",
+      "patch": "@@ -1,7 +1,7 @@\n src/experiments\n src/data\n __pycache__\n-*.sh\n+*/*.sh\n *.csv\n .vscode\n *.csv#"
+    },
+    {
+      "sha": "1a1753f7dddb61b8c1ac0e80d9213dcfdc8b1c51",
+      "filename": "src/tasks/poisson_L.py",
+      "status": "modified",
+      "additions": 6,
+      "deletions": 6,
+      "changes": 12,
+      "blob_url": "https://github.com/rbischof/relative_balancing/blob/b3c76d2bed7c6bebb2e2628575008a04858472cf/src%2Ftasks%2Fpoisson_L.py",
+      "raw_url": "https://github.com/rbischof/relative_balancing/raw/b3c76d2bed7c6bebb2e2628575008a04858472cf/src%2Ftasks%2Fpoisson_L.py",
+      "contents_url": "https://api.github.com/repos/rbischof/relative_balancing/contents/src%2Ftasks%2Fpoisson_L.py?ref=b3c76d2bed7c6bebb2e2628575008a04858472cf",
+      "patch": "@@ -77,12 +77,12 @@ def calculate_loss(self, model:tf.keras.Model, x, y, aggregate_boundaries:bool=F\n                 b_loss = tf.reduce_mean((u_pred * (xl + xu0 + xu1 + yl + yu0 + yu1))**2)\n                 return f_loss, [b_loss]\n             else:\n-                b1_loss = tf.reduce_mean((u_pred * xl)**2)\n-                b2_loss = tf.reduce_mean((u_pred * xu0)**2)\n-                b3_loss = tf.reduce_mean((u_pred * xu1)**2)\n-                b4_loss = tf.reduce_mean((u_pred * yl)**2)\n-                b5_loss = tf.reduce_mean((u_pred * yu0)**2)\n-                b6_loss = tf.reduce_mean((u_pred * yu1)**2)\n+                b1_loss = 10*tf.reduce_mean((u_pred * xl)**2)\n+                b2_loss = 100*tf.reduce_mean((u_pred * xu0)**2)\n+                b3_loss = 10*tf.reduce_mean((u_pred * xu1)**2)\n+                b4_loss = 10*tf.reduce_mean((u_pred * yl)**2)\n+                b5_loss = 10*tf.reduce_mean((u_pred * yu0)**2)\n+                b6_loss = 100*tf.reduce_mean((u_pred * yu1)**2)\n                 return f_loss, [b1_loss, b2_loss, b3_loss, b4_loss, b5_loss, b6_loss]\n \n     @tf.function"
+    }
+  ]
+}

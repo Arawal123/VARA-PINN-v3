@@ -1,0 +1,101 @@
+{
+  "sha": "cc4d70826473e0a5cea88a81f8baac09f8c41a02",
+  "node_id": "C_kwDOM8hl7toAKGNjNGQ3MDgyNjQ3M2UwYTVjZWE4OGE4MWY4YmFhYzA5ZjhjNDFhMDI",
+  "commit": {
+    "author": {
+      "name": "wuhaixu2016",
+      "email": "wuhaix2016@163.com",
+      "date": "2025-07-14T10:42:53Z"
+    },
+    "committer": {
+      "name": "GitHub",
+      "email": "noreply@github.com",
+      "date": "2025-07-14T10:42:53Z"
+    },
+    "message": "Update README.md",
+    "tree": {
+      "sha": "f9f679ee01e9c9b7ca9682fbcc6741f1a8eb9db5",
+      "url": "https://api.github.com/repos/thuml/RoPINN/git/trees/f9f679ee01e9c9b7ca9682fbcc6741f1a8eb9db5"
+    },
+    "url": "https://api.github.com/repos/thuml/RoPINN/git/commits/cc4d70826473e0a5cea88a81f8baac09f8c41a02",
+    "comment_count": 0,
+    "verification": {
+      "verified": true,
+      "reason": "valid",
+      "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsFcBAABCAAQBQJodN8tCRC1aQ7uu5UhlAAAw10QAEu5XQn4yFDHfeflnTfBswSv\nikJEpxjBfqTzCz1MW6CK7RaN5d99OkIP7EluNjwMCDxO5dlv7+cDtjhu6bdCtPZa\nfeR/Ut3GPAOlAc1pPeV0YUrnU5p0bpBYwXrJcQY/JeqZYspEpcSDV0TWdLe44WCM\nWVxZ6pYHZefJXajWejkS6L2GtLxbRo46LRGQuYPtpTsckC4K1t75MPnvPtqC5/Hk\nYiNrNzMVXHYN04gpoDRT2+rHkNrMdxugZAVYetdjXMfWXAm0ReTOsm1jb8nqfERW\nFO4btEOEUFSqPo/kCe5CQmsnJWVMDfkZN14lpYgmphE+S10IYm7eLLxntwmr0YVU\n/C5uYgXcD8j0XauRguesDAtU1KwEJcUXEhN2s+EY6IuOPprEB7+yTxebck1JLbkx\nN8Cr7W+5IvGHpAW8/ZmXdt5ZpJ5veBqZG5Oam91b6p1ZXX5xEHYOkp/B6YwmsPGR\n/xtfQbtJUJ0ls+vsah75OKx0uFS0q8+VGQqk8olPA9199pQCNzZDNjntfJqW3NHM\nJvDhA6d9dwPA/c5+v1RSExQiueSuJZBZYMSk+YWkBziJhDZr2qlLwYUDuEKQ43zY\ngZnRiZbjROSsNf2dE6y4ThPY9nelnfL/nl3g2mmLf29bOvz4VFqPjbYPP1j1hoU5\nR/WaKEJuqDOCXLZrFbBE\n=Ighm\n-----END PGP SIGNATURE-----\n",
+      "payload": "tree f9f679ee01e9c9b7ca9682fbcc6741f1a8eb9db5\nparent 0996b0df232ef2270cc9a97e308a79e5d4cb9cb1\nauthor wuhaixu2016 <wuhaix2016@163.com> 1752489773 +0800\ncommitter GitHub <noreply@github.com> 1752489773 +0800\n\nUpdate README.md",
+      "verified_at": "2025-07-14T10:42:53Z"
+    }
+  },
+  "url": "https://api.github.com/repos/thuml/RoPINN/commits/cc4d70826473e0a5cea88a81f8baac09f8c41a02",
+  "html_url": "https://github.com/thuml/RoPINN/commit/cc4d70826473e0a5cea88a81f8baac09f8c41a02",
+  "comments_url": "https://api.github.com/repos/thuml/RoPINN/commits/cc4d70826473e0a5cea88a81f8baac09f8c41a02/comments",
+  "author": {
+    "login": "wuhaixu2016",
+    "id": 24385030,
+    "node_id": "MDQ6VXNlcjI0Mzg1MDMw",
+    "avatar_url": "https://avatars.githubusercontent.com/u/24385030?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/wuhaixu2016",
+    "html_url": "https://github.com/wuhaixu2016",
+    "followers_url": "https://api.github.com/users/wuhaixu2016/followers",
+    "following_url": "https://api.github.com/users/wuhaixu2016/following{/other_user}",
+    "gists_url": "https://api.github.com/users/wuhaixu2016/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/wuhaixu2016/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/wuhaixu2016/subscriptions",
+    "organizations_url": "https://api.github.com/users/wuhaixu2016/orgs",
+    "repos_url": "https://api.github.com/users/wuhaixu2016/repos",
+    "events_url": "https://api.github.com/users/wuhaixu2016/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/wuhaixu2016/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "committer": {
+    "login": "web-flow",
+    "id": 19864447,
+    "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+    "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/web-flow",
+    "html_url": "https://github.com/web-flow",
+    "followers_url": "https://api.github.com/users/web-flow/followers",
+    "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+    "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+    "organizations_url": "https://api.github.com/users/web-flow/orgs",
+    "repos_url": "https://api.github.com/users/web-flow/repos",
+    "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/web-flow/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "parents": [
+    {
+      "sha": "0996b0df232ef2270cc9a97e308a79e5d4cb9cb1",
+      "url": "https://api.github.com/repos/thuml/RoPINN/commits/0996b0df232ef2270cc9a97e308a79e5d4cb9cb1",
+      "html_url": "https://github.com/thuml/RoPINN/commit/0996b0df232ef2270cc9a97e308a79e5d4cb9cb1"
+    }
+  ],
+  "stats": {
+    "total": 2,
+    "additions": 2,
+    "deletions": 0
+  },
+  "files": [
+    {
+      "sha": "0335e34fe05208a6c569243adc36aa4d6efe3438",
+      "filename": "README.md",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 0,
+      "changes": 2,
+      "blob_url": "https://github.com/thuml/RoPINN/blob/cc4d70826473e0a5cea88a81f8baac09f8c41a02/README.md",
+      "raw_url": "https://github.com/thuml/RoPINN/raw/cc4d70826473e0a5cea88a81f8baac09f8c41a02/README.md",
+      "contents_url": "https://api.github.com/repos/thuml/RoPINN/contents/README.md?ref=cc4d70826473e0a5cea88a81f8baac09f8c41a02",
+      "patch": "@@ -1,5 +1,7 @@\n # RoPINN (NeurIPS 2024)\n \n+:triangular_flag_on_post:**News** (2025.07) Beyond RoPINN, we provide a theoretical study of propagation failure in PINNs, which we believe is a fundamental issue of PINNs. Please check [ProPINN](https://arxiv.org/abs/2502.00803) and its [Code](https://github.com/thuml/ProPINN?tab=readme-ov-file).\n+\n RoPINN: Region Optimized Physics-Informed Neural Networks. See [Paper](https://arxiv.org/abs/2405.14369) or [Slides](https://wuhaixu2016.github.io/pdf/NeurIPS2024_RoPINN.pdf).\n \n This paper proposes and theoretically studies a new training paradigm of PINNs as **region optimization** and presents [RoPINN](https://arxiv.org/abs/2405.14369) as a practical algorithm,  which can bring the following benefits:"
+    }
+  ]
+}

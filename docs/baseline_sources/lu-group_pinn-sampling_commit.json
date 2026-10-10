@@ -1,0 +1,101 @@
+{
+  "sha": "c20433036c3eaec21758384e1710e15024745d95",
+  "node_id": "C_kwDOHsQkY9oAKGMyMDQzMzAzNmMzZWFlYzIxNzU4Mzg0ZTE3MTBlMTUwMjQ3NDVkOTU",
+  "commit": {
+    "author": {
+      "name": "MinZhu123",
+      "email": "84722601+MinZhu123@users.noreply.github.com",
+      "date": "2022-10-24T14:06:08Z"
+    },
+    "committer": {
+      "name": "GitHub",
+      "email": "noreply@github.com",
+      "date": "2022-10-24T14:06:08Z"
+    },
+    "message": "Update requirements.txt",
+    "tree": {
+      "sha": "57df40e9d3fa0821c91742250562eefb501626dc",
+      "url": "https://api.github.com/repos/lu-group/pinn-sampling/git/trees/57df40e9d3fa0821c91742250562eefb501626dc"
+    },
+    "url": "https://api.github.com/repos/lu-group/pinn-sampling/git/commits/c20433036c3eaec21758384e1710e15024745d95",
+    "comment_count": 0,
+    "verification": {
+      "verified": true,
+      "reason": "valid",
+      "signature": "-----BEGIN PGP SIGNATURE-----\n\nwsBcBAABCAAQBQJjVpvQCRBK7hj4Ov3rIwAACyIIACBbD7Qx3sH4/0gwGYrFbGHj\nt36FZAcmjWU+UfHsxmiNPp1G47ogrQ9Ab8psMfL6YnO4bVDjzjozZbKPPsDzj0P1\nitEi5Rv/fDhBUOyHDqu6/t4meGb2mL5s1hQpKYY9zVR52klRhpKYkAK9NPKXu+0l\n60m+Ivvaq1EB24fwXhCNSIiizQuEnkBiI4P5UUmJlO2zJ9SpjZeuXFqpVmvaQMqZ\nUUAfstPzFaIHGFjRm4lcm7R/TXtpnRMxlIf7H5L8fwckufVAjWHQy6vY5PzN5wMY\ncRnd3gyQ1ZysYj0Qa+VBWRec0j6XltnsdjDEvhdvvA8T8pmFOpMJw1fFn117WzI=\n=1Vyj\n-----END PGP SIGNATURE-----\n",
+      "payload": "tree 57df40e9d3fa0821c91742250562eefb501626dc\nparent c6bef6bcd51ea527a6131b84ce18ef402b64d4c2\nauthor MinZhu123 <84722601+MinZhu123@users.noreply.github.com> 1666620368 -0400\ncommitter GitHub <noreply@github.com> 1666620368 -0400\n\nUpdate requirements.txt",
+      "verified_at": "2024-01-16T19:59:59Z"
+    }
+  },
+  "url": "https://api.github.com/repos/lu-group/pinn-sampling/commits/c20433036c3eaec21758384e1710e15024745d95",
+  "html_url": "https://github.com/lu-group/pinn-sampling/commit/c20433036c3eaec21758384e1710e15024745d95",
+  "comments_url": "https://api.github.com/repos/lu-group/pinn-sampling/commits/c20433036c3eaec21758384e1710e15024745d95/comments",
+  "author": {
+    "login": "MinZhu123",
+    "id": 84722601,
+    "node_id": "MDQ6VXNlcjg0NzIyNjAx",
+    "avatar_url": "https://avatars.githubusercontent.com/u/84722601?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/MinZhu123",
+    "html_url": "https://github.com/MinZhu123",
+    "followers_url": "https://api.github.com/users/MinZhu123/followers",
+    "following_url": "https://api.github.com/users/MinZhu123/following{/other_user}",
+    "gists_url": "https://api.github.com/users/MinZhu123/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/MinZhu123/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/MinZhu123/subscriptions",
+    "organizations_url": "https://api.github.com/users/MinZhu123/orgs",
+    "repos_url": "https://api.github.com/users/MinZhu123/repos",
+    "events_url": "https://api.github.com/users/MinZhu123/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/MinZhu123/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "committer": {
+    "login": "web-flow",
+    "id": 19864447,
+    "node_id": "MDQ6VXNlcjE5ODY0NDQ3",
+    "avatar_url": "https://avatars.githubusercontent.com/u/19864447?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/web-flow",
+    "html_url": "https://github.com/web-flow",
+    "followers_url": "https://api.github.com/users/web-flow/followers",
+    "following_url": "https://api.github.com/users/web-flow/following{/other_user}",
+    "gists_url": "https://api.github.com/users/web-flow/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/web-flow/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/web-flow/subscriptions",
+    "organizations_url": "https://api.github.com/users/web-flow/orgs",
+    "repos_url": "https://api.github.com/users/web-flow/repos",
+    "events_url": "https://api.github.com/users/web-flow/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/web-flow/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "parents": [
+    {
+      "sha": "c6bef6bcd51ea527a6131b84ce18ef402b64d4c2",
+      "url": "https://api.github.com/repos/lu-group/pinn-sampling/commits/c6bef6bcd51ea527a6131b84ce18ef402b64d4c2",
+      "html_url": "https://github.com/lu-group/pinn-sampling/commit/c6bef6bcd51ea527a6131b84ce18ef402b64d4c2"
+    }
+  ],
+  "stats": {
+    "total": 4,
+    "additions": 2,
+    "deletions": 2
+  },
+  "files": [
+    {
+      "sha": "774471ca32084ab898345eb164cbd0b91b3bc8b8",
+      "filename": "requirements.txt",
+      "status": "modified",
+      "additions": 2,
+      "deletions": 2,
+      "changes": 4,
+      "blob_url": "https://github.com/lu-group/pinn-sampling/blob/c20433036c3eaec21758384e1710e15024745d95/requirements.txt",
+      "raw_url": "https://github.com/lu-group/pinn-sampling/raw/c20433036c3eaec21758384e1710e15024745d95/requirements.txt",
+      "contents_url": "https://api.github.com/repos/lu-group/pinn-sampling/contents/requirements.txt?ref=c20433036c3eaec21758384e1710e15024745d95",
+      "patch": "@@ -1,5 +1,5 @@\n deepxde\n-tensorflow\n-torch\n numpy\n scipy\n+tensorflow\n+torch"
+    }
+  ]
+}

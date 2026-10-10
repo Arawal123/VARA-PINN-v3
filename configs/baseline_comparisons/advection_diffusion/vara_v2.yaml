@@ -1,0 +1,5 @@
+# Benchmark: advection_diffusion; method: vara_v2
+# Provenance: reference-free V2 controller
+# Inherits frozen benchmark scientific config via --benchmark.
+# Development defaults; final runs require audited freeze.
+checkpoint_every: 100

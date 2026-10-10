@@ -1,0 +1,9 @@
+# Benchmark: allen_cahn; method: relobralo
+# Provenance: https://github.com/rbischof/relative_balancing
+# Inherits frozen benchmark scientific config via --benchmark.
+# Development defaults; final runs require audited freeze.
+checkpoint_every: 100
+relobralo:
+  temperature: 1.0
+  alpha: 0.999
+  random_lookback_probability: 1.0
