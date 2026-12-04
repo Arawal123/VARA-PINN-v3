@@ -16,6 +16,8 @@ import pandas as pd
 import torch
 import yaml
 from scripts.run_ad_v2_stability import verify_pair
+from scripts.ad_backtracking_report import write_backtracking_report
+from src.pde_generalization.ad_step_audit import BACKTRACKING_PROTOCOL, V1_PROTOCOL
 from scripts.verify_ad_stability_zip import verify
 from src.pde_generalization.benchmarks import build_benchmark
 from src.pde_generalization.models import build_pde_model,model_parameter_hash
@@ -126,6 +128,8 @@ def main():
     if package==raw or raw in package.parents or package in raw.parents:raise ValueError("Package must be separate from input results")
     if package.exists() or archive.exists():raise FileExistsError("Fresh package destination required")
     before=snapshot(raw);identity=json.loads((raw/"study_identity.json").read_text());seeds=identity["seeds"]
+    revision = identity["protocol"].get("protocol_revision", V1_PROTOCOL)
+    backtracking = revision == BACKTRACKING_PROTOCOL
     if not 1<=len(seeds)<=20:raise ValueError("Supported exact signed-rank cohort size is 1-20")
     fairness=[verify_pair(raw,s,write=False) for s in seeds]
     for name in ("configs","provenance","fairness","statistics","tables","figures","controller_logs","checkpoints","checksums"): (package/name).mkdir(parents=True,exist_ok=True)
@@ -149,6 +153,16 @@ def main():
                 if (run/name).exists():shutil.copy2(run/name,package/"controller_logs"/f"seed_{seed}_{method}_{name}")
             for metric,value in summary["metrics"].items():values.append({"seed":seed,"method":method,"metric":metric,"value":value,"source":f"raw/seed_{seed}/{method}/summary.json","json_key":f"metrics.{metric}"})
             compute.append({"seed":seed,"method":method,**{k:summary["metrics"][k] for k in ("applied_optimizer_steps","optimizer_step_calls","objective_evaluation_count","diagnostic_evaluation_count","optimization_wall_clock_sec","safeguard_objective_evaluations","continuation_replay_calls","noop_physical_parameter_steps","continuation_rollback_count")},"source":f"raw/seed_{seed}/{method}/summary.json"})
+    if backtracking:
+        for row in compute:
+            arm = metrics[row["seed"], row["method"]]
+            row.update({key: arm[key] for key in (
+                "committed_effective_updates", "committed_noop_attempts", "committed_cap_exhaustions",
+                "committed_tiny_steps", "last_nonzero_committed_step", "trailing_noop_attempts",
+                "longest_noop_streak", "physical_effective_updates", "line_search_trial_evaluations",
+                "discarded_probe_calls", "discarded_continuation_calls",
+            )})
+        write_backtracking_report(package, metrics, seeds)
     pd.DataFrame(values).to_csv(package/"tables/all_seed_raw_values.csv",index=False)
     pd.DataFrame(compute).to_csv(package/"tables/runtime_compute.csv",index=False)
     pd.DataFrame(fairness).to_csv(package/"fairness/paired_fairness.csv",index=False)
@@ -160,6 +174,8 @@ def main():
         for s,vi,ai,pi in zip(seeds,v,a,percent):paired.append({"seed":s,"metric":metric,"vanilla":vi,"vara_v2":ai,"paired_difference":vi-ai,"paired_improvement_percent":pi,
             "vanilla_source":f"raw/seed_{s}/vanilla/summary.json","vara_source":f"raw/seed_{s}/vara_v2/summary.json","json_key":f"metrics.{metric}"})
     paired=pd.DataFrame(paired);aggregate=pd.DataFrame(aggregate)
+    if backtracking:
+        paired["v2_over_vanilla"] = paired.vara_v2 / paired.vanilla.where(paired.vanilla != 0)
     paired.to_csv(package/"tables/per_seed_paired_results.csv",index=False,float_format="%.17g")
     aggregate.to_csv(package/"statistics/paired_statistics.csv",index=False,float_format="%.17g")
     aggregate.to_csv(package/"tables/main_aggregate_results.csv",index=False,float_format="%.17g")
@@ -174,22 +190,33 @@ def main():
         target=package/"provenance/effective_source"/name;target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(src,target)
     (package/"provenance/source_hashes_lf.json").write_text(json.dumps(identity["source_hashes_lf"],indent=2))
     shutil.copy2(ROOT/"scripts/verify_ad_stability_zip.py",package/"verify_ad_stability_zip.py")
+    if backtracking:
+        shutil.copy2(ROOT/"src/pde_generalization/ad_step_audit.py", package/"ad_step_audit.py")
     (package/"checkpoints/README.md").write_text("All initial, final and complete-block checkpoints, including interrupted attempts, are retained under raw/. No duplicate binary files are needed here.\n")
+    resume_rule = ("Completed arms are reused after verification. Incomplete arms restart at the original seed."
+                   if backtracking else "Checkpoint resume restores the latest completed block.")
+    optimizer_rule = (
+        "\nBoth arms halve through 1/1024, up to 11 fixed-batch trial objectives per Adam advance. "
+        "After exhaustion the parameters are restored and the Adam advance is retained. "
+        "The physical attempt log maps selected calls to committed steps and leaves discarded calls unassigned. "
+        "See statistics/backtracking_outcomes.json for the prespecified comparisons and no-update tails.\n"
+        if backtracking else ""
+    )
     (package/"README.md").write_text(f"""# AD stability revision evidence
 
-Protocol: ad_v2_stable_v1. Cohort: {seeds}. Study kind: {identity['protocol'].get('study_kind','PRIMARY_GPU')}.
+Protocol: {revision}. Cohort: {seeds}. Study kind: {identity['protocol'].get('study_kind','PRIMARY_GPU')}.
 Scientific question: does reference-free allocation improve AD beyond the shared safeguarded optimizer?
 Both arms use identical architecture, conditions, sparse manufactured labels, initialization and committed-step budget. Final state only; no L-BFGS, reference gating or best selection.
 Raw inputs are copied byte-for-byte to raw/. Every raw number is visible in tables/all_seed_raw_values.csv. Negative outcomes remain in tables/negative_seed_results.csv and negative_tradeoff_metrics.csv.
 Primary: full-field relative L2; secondary: layer, sparse, PDE, BC and IC metrics; runtime is descriptive. Statistics are exploratory low-N paired analyses, unadjusted p-values; percentages with zero Vanilla denominators are undefined, never imputed.
 Figures use saved final checkpoints and evaluation-only analytic references; figures/data retains plotted values. Representative seed is chosen by a declared median-distance rule. Inference creates no training updates or replacement scores.
-Guard rechecks compare against the same-block neutral 25-step anchor; they are conservative safety tests, not duration-matched causal probes. Checks/replays add compute; tables/runtime_compute.csv reports it. Checkpoint resume restores the latest completed block. Interrupted attempts are retained under raw/interrupted_attempts; their abandoned wall time/calls are not included in completed-trajectory counters.
+Guard rechecks compare against the same-block neutral 25-step anchor; they are conservative safety tests, not duration-matched causal probes. Checks/replays add compute; tables/runtime_compute.csv reports it. {resume_rule} Interrupted attempts are retained under raw/interrupted_attempts; their abandoned wall time/calls are not included in completed-trajectory counters.
 Sparse data are 507 continuous uniform analytical labels in the primary protocol, with RNG seed +30003; nominal 2% is relative to 48x48x11 evaluation-grid cardinality, not an evaluation-grid subset and not CFD.
 Known limits: minibatch descent does not ensure generalization, Adam moments advance for damped/no-op parameter steps, conservative guards can reject useful proposals, changed scoring/calibration needs fresh paired validation. Do not attribute a shared optimizer improvement solely to VARA.
 accepted_interventions counts initial 25-step probe passes; continuation_rollback_count counts subsequent reversals and block_end_retained_interventions subtracts these. Accepted step tests can still produce an exactly zero parameter update; zero_physical_parameter_updates records actual zero updates separately.
 Tables map directly to per-seed summary.json paths and JSON keys. Configs map to copied resolved_config.yaml; fairness to per-run manifests; mechanism evidence to controller_logs and raw audits; source and invocations to provenance and raw/invocation_*.json. All checkpoints remain in raw/.
 Run python verify_ad_stability_zip.py PACKAGE.zip to independently verify byte integrity and recorded paired-budget consistency.
-""",encoding="utf-8")
+{optimizer_rule}""",encoding="utf-8")
     checks=snapshot(package);(package/"checksums/SHA256.json").write_text(json.dumps(checks,indent=2))
     with zipfile.ZipFile(archive,"w",zipfile.ZIP_DEFLATED) as z:
         for path in sorted(package.rglob("*")):

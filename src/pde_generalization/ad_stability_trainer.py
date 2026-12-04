@@ -16,6 +16,9 @@ from src.controllers.v2_controller import VARAV2Controller,V2Candidate
 from src.diagnostics.weak_region_detector import WeakRegionDetector
 from src.pde_generalization.trainer import PDEGeneralizationTrainer
 from src.pde_generalization.losses import compute_training_loss
+from src.pde_generalization.ad_step_audit import (
+    BACKTRACKING_FRACTIONS, BACKTRACKING_PROTOCOL, V1_FRACTION_FLOOR, V1_PROTOCOL, attempt_counts,
+)
 
 GUARDS=("pde_mse","bc_mse","ic_mse","sparse_mse","normalized_physics_loss","normalized_validation_loss")
 
@@ -56,6 +59,14 @@ class ADStabilityTrainer(PDEGeneralizationTrainer):
         if mode not in {"vanilla","vara_v2"}:raise ValueError("Use the explicitly matched revision modes")
         revision=cfg["ad_stability_revision"]
         fractions=revision["step_fractions"]
+        self.protocol_revision = cfg.get("protocol_revision", V1_PROTOCOL)
+        self.backtracking = self.protocol_revision == BACKTRACKING_PROTOCOL
+        if self.backtracking and (
+            tuple(fractions) != BACKTRACKING_FRACTIONS or revision["armijo_coefficient"] != 1e-4
+            or not revision["armijo_step_safeguard"]
+        ):
+            raise ValueError("The backtracking protocol requires the frozen Armijo safeguard")
+        self.progress_committed_steps = 0
         if not fractions or fractions[0]!=1. or any(not 0<a<=1 for a in fractions) or any(a<=b for a,b in zip(fractions,fractions[1:])):
             raise ValueError("Step fractions must strictly decrease from 1 within (0,1]")
         if not 0<revision["armijo_coefficient"]<1 or revision["guard_recheck_steps"]<1 or revision["validation_scale_floor"]<=0:
@@ -114,6 +125,8 @@ class ADStabilityTrainer(PDEGeneralizationTrainer):
     def _train_steps(self,batch,steps,phase):
         if not self.revision["armijo_step_safeguard"]:return super()._train_steps(batch,steps,phase=phase)
         rows=[];allocation=self.controller.state if self.controller is not None else None
+        if self.backtracking:
+            self._progress(phase)
         for local_step in range(steps):
             self.model.train();self.optimizer.zero_grad(set_to_none=True)
             result=compute_training_loss(self.model,self.benchmark,batch,self.weights,self.patch_grid,allocation)
@@ -140,7 +153,8 @@ class ADStabilityTrainer(PDEGeneralizationTrainer):
                     for p,b,d in zip(params,before,delta):p.copy_(b+alpha*d)
                 checked=compute_training_loss(self.model,self.benchmark,batch,self.weights,self.patch_grid,allocation)
                 self.objective_evaluation_count+=1;self.safeguard_objective_evaluations+=1
-                value=float(checked.total.detach());trials.append([alpha,value])
+                value=float(checked.total.detach())
+                trials.append([alpha, value if not self.backtracking or np.isfinite(value) else None])
                 if np.isfinite(value) and value<=base_loss+self.revision["armijo_coefficient"]*alpha*slope:
                     chosen=alpha;after_loss=value;break
             if chosen==0:
@@ -153,11 +167,26 @@ class ADStabilityTrainer(PDEGeneralizationTrainer):
                    "direction":direction,"raw_gradient_norm":float(norm),"gradient_dot_direction":slope,"accepted_fraction":chosen,
                    "loss_before":base_loss,"loss_after":after_loss,"parameter_update_l2":update_norm,"trials":trials,
                    "adam_moments_advanced":True,"parameter_noop":chosen==0,"zero_parameter_update":update_norm==0}
+            if self.backtracking:
+                # Compare actual stored floats, including updates whose squared norm can underflow.
+                moved = chosen != 0 and bool(torch.stack([(p.detach() != b).any()
+                                                          for p, b in zip(params, before)]).any())
+                audit.update(physical_call=self.optimizer_step_calls,
+                             gradient_dot_direction=slope if np.isfinite(slope) else None,
+                             zero_parameter_update=not moved,
+                             accepted_below_v1_floor=0 < chosen < V1_FRACTION_FLOOR,
+                             trial_cap_exhausted=chosen == 0)
             self.step_audit.append(audit)
             rows.append({"local_step":local_step+1,"phase":phase,"loss_total":base_loss,
                          **{f"loss_{k}":float(v.detach()) for k,v in result.components.items()},
                          "loss_after_step":after_loss,"step_fraction":chosen,"raw_gradient_norm":float(norm),"parameter_update_l2":update_norm})
-            if (local_step+1)%50==0 and "probe" not in phase:
+            if self.backtracking:
+                rows[-1].update({key: audit[key] for key in (
+                    "physical_call", "parameter_noop", "zero_parameter_update", "accepted_below_v1_floor",
+                    "trial_cap_exhausted", "direction", "adam_moments_advanced")}, trial_count=len(trials))
+                if (local_step + 1) % 50 == 0:
+                    self._progress(phase, in_flight=self.applied_optimizer_steps + local_step + 1)
+            elif (local_step+1)%50==0 and "probe" not in phase:
                 print("@@PROGRESS "+json.dumps({"step":self.applied_optimizer_steps+local_step+1,
                     "total_steps":self.config["controller_v2"]["total_steps"],"optimizer_calls":self.optimizer_step_calls,
                     "mode":self.mode,"seed":self.seed,"phase":phase,"segment_pending_commit":True}),flush=True)
@@ -193,7 +222,29 @@ class ADStabilityTrainer(PDEGeneralizationTrainer):
         random.setstate(s["python_rng"]);np.random.set_state(s["numpy_rng"]);torch.set_rng_state(s["torch_rng"].cpu())
         if s["cuda_rng"] is not None:torch.cuda.set_rng_state_all([v.cpu() for v in s["cuda_rng"]])
 
-    def _commit(self,rows):self._commit_rows(rows)
+    def _progress(self, phase, *, settled=False, in_flight=None):
+        if not self.backtracking:
+            return
+        if settled:
+            self.progress_committed_steps = self.applied_optimizer_steps
+        committed = self.loss_rows[:self.progress_committed_steps]
+        known_probe_calls = sum("_probe_" in row["phase"] for row in committed)
+        # Each settled probe block executed one neutral and one candidate probe.
+        discarded = known_probe_calls
+        block = int(phase.rsplit("_", 1)[1]) if phase.rsplit("_", 1)[-1].isdigit() else None
+        print("@@PROGRESS " + json.dumps({
+            "event": "training", "seed": self.seed, "mode": self.mode, "phase": phase, "block": block,
+            "committed_steps": self.progress_committed_steps,
+            "in_flight_step": in_flight if in_flight is not None else self.applied_optimizer_steps,
+            "total_steps": self.config["controller_v2"]["total_steps"],
+            "optimizer_calls": self.optimizer_step_calls, "discarded_probe_calls": discarded,
+            "effective_updates": sum(not row["zero_parameter_update"] for row in committed),
+        }), flush=True)
+
+    def _commit(self, rows, *, settled=True):
+        self._commit_rows(rows)
+        if rows and settled:
+            self._progress(rows[-1]["phase"], settled=True)
 
     def _guard_safe(self,current,anchor):
         keys=("pde_mse","bc_mse","ic_mse","sparse_mse")
@@ -214,7 +265,7 @@ class ADStabilityTrainer(PDEGeneralizationTrainer):
             for key in ("trust_radius","effectiveness","score_history","metric_history","decisions","fraction_ema"):
                 if hasattr(self.controller,key):controller_fields[key]=deepcopy(getattr(self.controller,key))
         checkpoint={"state":self._state(),"controller_fields":controller_fields,"detector_history":deepcopy(self.detector._history),
-                    "block":block,"config":self.config,"protocol_revision":"ad_v2_stable_v1",
+                    "block":block,"config":self.config,"protocol_revision":self.protocol_revision,
                     "validation_scales":self.validation_scales,
                     "completed_optimization_seconds":self.completed_optimization_seconds+(time.perf_counter()-self.segment_started if self.segment_started else 0.)}
         for key in ("loss_rows","decision_rows","allocation_history","step_audit","long_guard_audit","proposal_audit",
@@ -225,14 +276,17 @@ class ADStabilityTrainer(PDEGeneralizationTrainer):
             checkpoint[key]=deepcopy(getattr(self,key))
         path=self.run_dir/"checkpoints"/f"revision_block_{block:02d}.pt"
         temporary=path.with_suffix(".pt.tmp");torch.save(checkpoint,temporary);temporary.replace(path)
-        print("@@PROGRESS "+json.dumps({"step":self.applied_optimizer_steps,"total_steps":self.config["controller_v2"]["total_steps"],
-            "optimizer_calls":self.optimizer_step_calls,"mode":self.mode,"seed":self.seed}),flush=True)
+        if self.backtracking:
+            self._progress("checkpoint" if block < 0 else f"checkpoint_{block}", settled=True)
+        else:
+            print("@@PROGRESS "+json.dumps({"step":self.applied_optimizer_steps,"total_steps":self.config["controller_v2"]["total_steps"],
+                "optimizer_calls":self.optimizer_step_calls,"mode":self.mode,"seed":self.seed}),flush=True)
 
     def resume_from(self,path):
         # Only load trusted locally generated checkpoints. No dense-reference
         # metric is consulted when choosing the latest completed block.
         checkpoint=torch.load(path,map_location=self.device,weights_only=False)
-        if checkpoint["config"]!=self.config:raise ValueError("Resume configuration differs from checkpoint")
+        if checkpoint["config"]!=self.config or checkpoint["protocol_revision"]!=self.protocol_revision:raise ValueError("Resume configuration differs from checkpoint")
         for key,value in checkpoint["controller_fields"].items():setattr(self.controller,key,value)
         self.detector._history=checkpoint["detector_history"]
         self._restore(checkpoint["state"])
@@ -272,17 +326,18 @@ class ADStabilityTrainer(PDEGeneralizationTrainer):
             accepted,d=self.controller.evaluate(c,self._candidate_score(c,ns),self._candidate_score(c,cs),nm,cm,
                 target_threshold=self.config["controller_v2"]["counterfactual_target_margin"],guard_threshold=self.config["controller_v2"]["counterfactual_guard_margin"],comparison_mode="counterfactual")
             if accepted:
-                self.accepted_interventions+=1;batch=candidate_batch;self._commit(candidate_rows)
+                self.accepted_interventions+=1;batch=candidate_batch;self._commit(candidate_rows, settled=False)
             else:
                 self.rejected_interventions+=1;self.rollback_count=getattr(self,"rollback_count",0)+1
                 self._restore(neutral);batch=neutral_batch;self._commit(neutral_rows)
             self._record_decision(block,c,d)
+            self._progress(f"probe_provisional_{block}" if accepted else f"probe_rejected_{block}")
             # Retain shadow normal trust/memory; neutral snapshots include the
             # model/Adam/allocation/sampler needed for faithful replay.
             consumed=0;remaining=schedule["block_steps"]-schedule["probe_steps"]
             while consumed<remaining:
                 chunk=min(self.revision["guard_recheck_steps"],remaining-consumed)
-                rows=self._train_steps(batch,chunk,f"stable_continuation_{block}");self._commit(rows);consumed+=chunk
+                rows=self._train_steps(batch,chunk,f"stable_continuation_{block}");self._commit(rows, settled=not accepted);consumed+=chunk
                 if accepted and self.revision["continuation_guard_rechecks"]:
                     current=self._validation();safe=self._guard_safe(current,ns.revision_metrics)
                     self.long_guard_audit.append({"block":block,"step":self.applied_optimizer_steps,"anchor":nm,"current":current,"safe":safe,"anchor_rule":"same_block_neutral_probe"})
@@ -302,23 +357,33 @@ class ADStabilityTrainer(PDEGeneralizationTrainer):
                                   "comparison_mode":"continuation_safety_recheck"}
                         reversal=self.controller.commit_evaluation(c,False,reversal)
                         self._record_decision(block,c,reversal)
+                        self._progress(f"continuation_rollback_{block}")
                         accepted=False;batch=neutral_batch
+            if accepted:
+                self._progress(f"retained_candidate_{block}", settled=True)
             self._log_allocation(block);self._checkpoint(block)
 
     def run(self):
         self.segment_started=time.perf_counter()
         try:metrics=super().run()
         finally:
+            if self.backtracking:
+                retained = {row["physical_call"]: row["step"] for row in self.loss_rows}
+                for row in self.step_audit:
+                    row["committed_step"] = retained.get(row["physical_call"])
             for filename,value in [("step_safeguard_audit.json",self.step_audit),("continuation_guard_audit.json",self.long_guard_audit),("all_channel_proposal_audit.json",self.proposal_audit)]:
                 (self.run_dir/filename).write_text(json.dumps(serial(value),indent=2,allow_nan=False),encoding="utf-8")
-        metrics.update(protocol_revision="ad_v2_stable_v1",safeguard_objective_evaluations=self.safeguard_objective_evaluations,
+        metrics.update(protocol_revision=self.protocol_revision,safeguard_objective_evaluations=self.safeguard_objective_evaluations,
                        continuation_replay_calls=self.continuation_replay_calls,accepted_physical_parameter_steps=self.accepted_parameter_steps,
                        noop_physical_parameter_steps=self.noop_parameter_steps,continuation_rollback_count=self.continuation_rollback_count,
                        resumed_from_completed_block=self.resumed,
                        block_end_retained_interventions=self.accepted_interventions-self.continuation_rollback_count,
                        zero_physical_parameter_updates=sum(r["zero_parameter_update"] for r in self.step_audit))
+        if self.backtracking:
+            committed = [self.step_audit[row["physical_call"] - 1] for row in self.loss_rows]
+            metrics.update(attempt_counts(self.step_audit, committed))
         metrics["optimization_wall_clock_sec"]+=self.completed_optimization_seconds
-        summary=json.loads((self.run_dir/"summary.json").read_text());summary["metrics"]=metrics;summary["protocol_revision"]="ad_v2_stable_v1"
+        summary=json.loads((self.run_dir/"summary.json").read_text());summary["metrics"]=metrics;summary["protocol_revision"]=self.protocol_revision
         (self.run_dir/"summary.json").write_text(json.dumps(summary,indent=2),encoding="utf-8")
         import pandas as pd
         pd.DataFrame([metrics]).to_csv(self.run_dir/"metrics.csv",index=False)
