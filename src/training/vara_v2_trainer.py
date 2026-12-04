@@ -679,25 +679,8 @@ class VARAV2Trainer(ExperimentTrainer):
             profile = self._step_runtime_profile()
             objective_start = time.perf_counter()
             residual_mode, residual_delta = self._residual_loss_settings()
-            pointwise = compute_pointwise_losses(
-                self.model,
-                batch,
-                self.benchmark,
-                self.steady,
-                residual_loss_mode=residual_mode,
-                pseudo_huber_delta=residual_delta,
-                regularization_config=self._active_loss_config(),
-                compute_boundary_loss=self._compute_boundary_training_loss(
-                    scalar_weights
-                ),
-                runtime_profile=profile,
-            )
-            losses = compute_budgeted_patch_losses(
-                pointwise,
-                batch,
-                self.patch_grid,
-                self.v2_controller.state.loss_multipliers,
-                reduction=str(train_cfg.get("pointwise_reduction", "legacy_mse")),
+            losses = self._v2_batch_losses(
+                batch, scalar_weights, residual_mode, residual_delta, profile
             )
             losses, normalization_logs = self.normalize_training_losses(losses)
             total = weighted_sum(losses, scalar_weights)
@@ -718,6 +701,7 @@ class VARAV2Trainer(ExperimentTrainer):
             learning_rate = self.prepare_optimizer_step()
             self.optimizer.step()
             self.compute_tracker.record_optimizer_step(applied=applied)
+            self._v2_optimizer_step_recorded(cycle, phase)
             self._record_runtime(
                 "backward_optimizer",
                 time.perf_counter() - optimizer_start,
@@ -754,6 +738,29 @@ class VARAV2Trainer(ExperimentTrainer):
             self.global_step += 1
             self._maybe_update_sparse_polish_curriculum()
         self.compute_tracker.add_phase_time("optimization", time.perf_counter() - started)
+
+    def _v2_optimizer_step_recorded(self, cycle, phase):
+        """Hook for protocols that persist physical-call accounting."""
+
+    def _v2_batch_losses(self, batch, scalar_weights, residual_mode, residual_delta, profile):
+        pointwise = compute_pointwise_losses(
+            self.model,
+            batch,
+            self.benchmark,
+            self.steady,
+            residual_loss_mode=residual_mode,
+            pseudo_huber_delta=residual_delta,
+            regularization_config=self._active_loss_config(),
+            compute_boundary_loss=self._compute_boundary_training_loss(scalar_weights),
+            runtime_profile=profile,
+        )
+        return compute_budgeted_patch_losses(
+            pointwise,
+            batch,
+            self.patch_grid,
+            self.v2_controller.state.loss_multipliers,
+            reduction=str(self.config.get("training", {}).get("pointwise_reduction", "legacy_mse")),
+        )
 
     def _diagnose_reference_free(
         self,
@@ -796,7 +803,9 @@ class VARAV2Trainer(ExperimentTrainer):
         normalized, scored_names = self.patch_scorer.compute(maps, coords, update_ema=update_history)
         raw = np.asarray(self.patch_scorer.last_raw_scores, dtype=float)
         self.patch_scorer.diagnostics = original
-        weak_regions = self.weak_detector.detect(normalized, scored_names, self.patch_grid)
+        weak_regions = self.weak_detector.detect(
+            normalized, scored_names, self.patch_grid, update_history=update_history
+        )
         self.compute_tracker.add_phase_time("diagnostics", time.perf_counter() - started)
         return maps, raw, scored_names, weak_regions, coords
 
@@ -810,6 +819,7 @@ class VARAV2Trainer(ExperimentTrainer):
             residual_interior_only=self.residual_interior_only(),
             include_reference_metrics=False,
             include_streamfunction_metrics=False,
+            strict_physics="observed_cavity_protocol" in self.config,
         )
         selected = {
             name: float(metrics[name])

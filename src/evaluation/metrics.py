@@ -65,6 +65,7 @@ def evaluate_on_grid(
     include_reference_metrics: bool = True,
     include_streamfunction_metrics: bool = True,
     runtime_profile: dict[str, float] | None = None,
+    strict_physics: bool = False,
 ) -> dict[str, float]:
     """Compute global evaluation metrics without using them for adaptation."""
     start = time.time()
@@ -110,6 +111,9 @@ def evaluate_on_grid(
         + residuals["f_v"].detach().cpu().numpy() ** 2
     )
     residual_mask = _residual_mask(benchmark, coords_np, residual_interior_only)
+    if strict_physics and not all(np.isfinite(values[residual_mask]).all() for values in
+                                  (pde, pde_loss_all, continuity_all, momentum_all)):
+        raise FloatingPointError("Nonfinite residual on required validation support")
     pde_eval = _masked_values(pde, residual_mask)
     pde_loss = _masked_values(pde_loss_all, residual_mask)
     div = _masked_values(continuity_all, residual_mask)

@@ -71,6 +71,7 @@ def compute_pointwise_losses(
     regularization_config: dict[str, Any] | None = None,
     compute_boundary_loss: bool = True,
     runtime_profile: dict[str, float] | None = None,
+    wall_coordinates: dict[str, torch.Tensor] | None = None,
 ) -> dict[str, torch.Tensor]:
     """Compute pointwise losses used by global and local objectives."""
     loss_start = time.perf_counter()
@@ -139,35 +140,21 @@ def compute_pointwise_losses(
             "cavity_uvp_soft_bc",
             "cavity_uvp_velocity_lift",
         }:
-            x0, x1, y0, y1 = benchmark.bounds
-            x = xy_bc[:, 0]
-            y = xy_bc[:, 1]
-            tolerance = 1e-6 * max(float(x1 - x0), float(y1 - y0), 1.0)
-            wall_masks = {
-                "top": torch.isclose(y, y.new_tensor(y1), atol=tolerance, rtol=0.0),
-                "bottom": torch.isclose(y, y.new_tensor(y0), atol=tolerance, rtol=0.0),
-                "left": torch.isclose(x, x.new_tensor(x0), atol=tolerance, rtol=0.0),
-                "right": torch.isclose(x, x.new_tensor(x1), atol=tolerance, rtol=0.0),
-            }
+            wall_masks = cavity_wall_masks(xy_bc, benchmark.bounds)
             for wall, mask in wall_masks.items():
-                pointwise[f"bc_{wall}_u"] = u_error[mask]
-                pointwise[f"bc_{wall}_v"] = v_error[mask]
+                for component, values in (("u", u_error), ("v", v_error)):
+                    name = f"bc_{wall}_{component}"
+                    pointwise[name] = values[mask]
+                    if wall_coordinates is not None:
+                        wall_coordinates[name] = xy_bc[mask]
             balance_cfg = dict(
                 (regularization_config or {}).get("uvp_boundary_balance", {})
             )
             if bool(balance_cfg.get("enabled", False)):
                 relative_weights = dict(balance_cfg.get("relative_weights", {}))
-                weighted = u_error.new_tensor(0.0)
-                weight_sum = 0.0
-                for wall in ("top", "bottom", "left", "right"):
-                    for component in ("u", "v"):
-                        name = f"bc_{wall}_{component}"
-                        values = pointwise[name]
-                        relative = float(relative_weights.get(name, 1.0))
-                        if values.numel() > 0 and relative > 0.0:
-                            weighted = weighted + relative * torch.mean(values)
-                            weight_sum += relative
-                pointwise["bc_uvp_balanced"] = weighted / max(weight_sum, 1e-12)
+                pointwise["bc_uvp_balanced"] = balanced_wall_mean(
+                    pointwise, relative_weights, u_error
+                )
     else:
         pointwise["bc"] = xy_bc.new_zeros((xy_bc.shape[0], 1))
 
@@ -208,6 +195,40 @@ def compute_pointwise_losses(
             "loss_construction_sec", 0.0
         ) + (time.perf_counter() - loss_start)
     return pointwise
+
+
+def cavity_wall_masks(xy_bc, bounds):
+    """Match the soft-wall objective, including shared corners."""
+    x0, x1, y0, y1 = bounds
+    x = xy_bc[:, 0]
+    y = xy_bc[:, 1]
+    tolerance = 1e-6 * max(float(x1 - x0), float(y1 - y0), 1.0)
+    return {
+        "top": torch.isclose(y, y.new_tensor(y1), atol=tolerance, rtol=0.0),
+        "bottom": torch.isclose(y, y.new_tensor(y0), atol=tolerance, rtol=0.0),
+        "left": torch.isclose(x, x.new_tensor(x0), atol=tolerance, rtol=0.0),
+        "right": torch.isclose(x, x.new_tensor(x1), atol=tolerance, rtol=0.0),
+    }
+
+
+WALL_COMPONENTS = tuple(
+    f"bc_{wall}_{component}"
+    for wall in ("top", "bottom", "left", "right")
+    for component in ("u", "v")
+)
+
+
+def balanced_wall_mean(pointwise, relative_weights, like):
+    """Combine present wall/component means with the original relative weights."""
+    weighted = like.new_tensor(0.0)
+    weight_sum = 0.0
+    for name in WALL_COMPONENTS:
+        values = pointwise[name]
+        relative = float(relative_weights.get(name, 1.0))
+        if values.numel() > 0 and relative > 0.0:
+            weighted = weighted + relative * values.mean()
+            weight_sum += relative
+    return weighted / max(weight_sum, 1e-12)
 
 
 def _apply_near_wall_curriculum(

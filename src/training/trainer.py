@@ -1922,6 +1922,11 @@ class ExperimentTrainer:
             closed_boundary=self._is_lid_driven_cavity(),
         )
 
+        self._record_final_plot_data(X, Y, maps, streamline_x, streamline_y, streamline_u, streamline_v)
+
+    def _record_final_plot_data(self, X, Y, maps, streamline_x, streamline_y, streamline_u, streamline_v):
+        """Optional export of the plotted inputs."""
+
     def maybe_checkpoint(self, cycle: int, metrics: dict[str, float]) -> None:
         score = self._checkpoint_score(metrics)
         started = time.perf_counter()

@@ -13,8 +13,7 @@ import time
 import numpy as np
 import torch
 
-from src.data.cfd_supervision import _eligible_mask
-from src.physics.cavity_reference import load_full_field_reference
+from src.data.cfd_supervision import _eligible_mask, load_supervision_reference
 from src.training.vara_v2_trainer import VARAV2Trainer
 from src.training.checkpointing import save_checkpoint
 from src.utils.io import save_json
@@ -101,7 +100,7 @@ def validate_protocol(config):
 def sparse_evidence(trainer):
     pool = trainer.cfd_supervision
     cfg = trainer.config["data_supervision"]
-    reference = load_full_field_reference(Path(pool.source_path))
+    reference = load_supervision_reference(Path(pool.source_path), cfg)
     coords = np.column_stack((reference["x"], reference["y"]))
     eligible = np.flatnonzero(_eligible_mask(coords, trainer.benchmark.bounds, cfg))
     count = max(1, int(round(len(eligible) * cfg["sample_fraction"])))
@@ -126,8 +125,12 @@ def sparse_evidence(trainer):
 
 class RevisionTrainer(VARAV2Trainer):
     """Reuse V2 objectives and allocation methods, with a transparent fixed loop."""
-    def __init__(self, config, method):
+    @staticmethod
+    def _validate_protocol(config):
         validate_protocol(config)
+
+    def __init__(self, config, method):
+        self._validate_protocol(config)
         os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
         torch.set_default_dtype(torch.float32)
         torch.backends.cuda.matmul.allow_tf32 = False
@@ -264,6 +267,18 @@ class RevisionTrainer(VARAV2Trainer):
             "collocation": len(batch["xy_f"]), "boundary": len(batch["xy_bc"]),
             "sparse": len(batch["xy_data"])})
 
+    def _guarded(self):
+        return self.revision_method == "vara_v2_full_guard"
+
+    def _shortlist(self, weak, block, batch):
+        return self.v2_controller.candidates(weak)
+
+    def _progress(self, phase, block):
+        """Publish a durable transition in protocols that track progress."""
+
+    def _record_retained_batch(self, batch, start_step):
+        """Optional evidence for the realized optimization trajectory."""
+
     def run(self):
         started = time.perf_counter()
         self.compute_tracker.start()
@@ -274,27 +289,31 @@ class RevisionTrainer(VARAV2Trainer):
             for cycle in range(cfg["warmup_steps"] // cfg["block_steps"]):
                 batch = self.initial_batch() if cycle == 0 else self._resample_v2_batch({}, coords)
                 self.record_batch(batch)
+                self._record_retained_batch(batch, self.global_step)
                 self._train_v2_steps(batch, cfg["block_steps"], cycle, "warmup")
             for block in range(cfg["control_blocks"]):
-                if self.revision_method != "vara_v2_full_guard":
+                if not self._guarded():
                     batch = self._resample_v2_batch({}, coords)
                     self.record_batch(batch)
+                    self._record_retained_batch(batch, self.global_step)
                     steps = min(cfg["block_steps"], cfg["total_steps"] - self.global_step)
                     self._train_v2_steps(batch, steps, block, "vanilla_primary")
                     continue
+                self._progress("screen", block)
                 maps, raw, names, weak, coords = self._diagnose_reference_free()
                 before_metrics = self._guard_metrics(coords)
                 ctrl = self.v2_controller
                 ctrl.update_history(names, raw, before_metrics)
-                candidates = ctrl.candidates(weak)
-                ranked = ctrl.rank(candidates, self._candidate_influence(candidates))
                 pre = self.snapshot()
+                neutral_batch = self._resample_v2_batch(maps, coords)
+                candidates = self._shortlist(weak, block, neutral_batch)
+                ranked = ctrl.rank(candidates, self._candidate_influence(candidates))
                 active = [candidate for candidate in ranked if not candidate.prefiltered]
                 proposal_ids = {}
                 for candidate in ranked:
                     proposal_ids[candidate.key()] = len(self.proposals)
                     self.proposals.append({"seed": self.seed, "block": block,
-                        **candidate.to_record(), "status": "not_probed_after_acceptance"})
+                        **candidate.to_record(), "status": "shortlisted"})
                     if candidate.prefiltered:
                         decision = ctrl.record_prefilter(candidate, update_trust=False)
                         self.prefiltered_interventions += 1
@@ -304,9 +323,10 @@ class RevisionTrainer(VARAV2Trainer):
                             "trust_radius_before": ctrl.trust_radius,
                             "effectiveness_before": ctrl.effectiveness.get(candidate.key(), 1.),
                             "effectiveness_after": ctrl.effectiveness.get(candidate.key(), 1.)})
-                neutral_batch = self._resample_v2_batch(maps, coords)
                 self.record_batch(neutral_batch)
+                self.flush()
                 if not active:
+                    self._record_retained_batch(neutral_batch, self.global_step)
                     self._train_v2_steps(neutral_batch, cfg["block_steps"], block, "no_action")
                     self._log_state(block)
                     self.flush()
@@ -322,36 +342,58 @@ class RevisionTrainer(VARAV2Trainer):
                 for candidate in active:
                     self.restore(pre)
                     action_start = state_hash({"model": self.model.state_dict(), "optimizer": self.optimizer.state_dict()})
-                    assert neutral_start == action_start
+                    restored = self.snapshot()
+                    if state_hash(pre) != state_hash(restored):
+                        raise RuntimeError("Pre-probe state restoration failed")
                     pair = {"block": block, "candidate_key": candidate.key(),
                         "pre_probe_model_sha256": state_hash(pre["model"]),
                         "neutral_start_sha256": neutral_start, "action_start_sha256": action_start,
+                        "pre_state_sha256": state_hash(pre), "restored_state_sha256": state_hash(restored),
                         "rng_allocation_state_sha256": state_hash({key: pre[key] for key in
                             ("sampling", "python_rng", "numpy_rng", "torch_rng", "cuda_rng", "allocation")}),
-                        "restored_rng_allocation_sha256": state_hash({key: self.snapshot()[key] for key in
+                        "restored_rng_allocation_sha256": state_hash({key: restored[key] for key in
                             ("sampling", "python_rng", "numpy_rng", "torch_rng", "cuda_rng", "allocation")})}
                     assert pair["rng_allocation_state_sha256"] == pair["restored_rng_allocation_sha256"]
                     ctrl.apply(candidate)
                     action_batch = self._resample_v2_batch(maps, coords)
-                    assert state_hash(action_batch["xy_bc"]) == state_hash(neutral_batch["xy_bc"])
+                    for key in ("xy_bc", "xy_data", "targets_data"):
+                        if state_hash(action_batch.get(key)) != state_hash(neutral_batch.get(key)):
+                            raise RuntimeError(f"Counterfactual batch mismatch: {key}")
+                    pair["action_collocation_sha256"] = state_hash(action_batch["xy_f"])
+                    pair["neutral_collocation_sha256"] = state_hash(neutral_batch["xy_f"])
+                    proposal = self.proposals[proposal_ids[candidate.key()]]
+                    proposal["status"] = "probing"
+                    pair["status"] = "probing"
+                    self.probe_pairs.append(pair)
+                    self.flush()
                     self._train_v2_steps(action_batch, probe, block, "action_probe", True, False)
                     _, action_raw, action_names, _, _ = self._diagnose_reference_free(False)
                     action_metrics = self._guard_metrics(coords)
                     target_before = self._candidate_score(candidate, raw, names)
                     target_neutral = self._candidate_score(candidate, neutral_raw, neutral_names)
                     target_action = self._candidate_score(candidate, action_raw, action_names)
+                    if not all(np.isfinite(value) for value in (target_before, target_neutral, target_action)):
+                        raise FloatingPointError("Missing or nonfinite counterfactual target")
                     memory_before = ctrl.effectiveness.get(candidate.key(), 1.)
                     accepted, decision = ctrl.evaluate(candidate, target_neutral, target_action,
                         neutral_metrics, action_metrics, target_threshold=cfg["counterfactual_target_margin"],
                         guard_threshold=cfg["counterfactual_guard_margin"], comparison_mode="counterfactual",
                         update_state=False)
                     pair.update(neutral_target_after=target_neutral, candidate_target_after=target_action)
-                    self.probe_pairs.append(pair)
-                    self.proposals[proposal_ids[candidate.key()]]["status"] = "accepted" if accepted else "rejected"
+                    pair.update(
+                        observation_changes={
+                            name: (action_metrics[name] - neutral_metrics[name]) /
+                                  (abs(neutral_metrics[name]) + 1e-12)
+                            for name in ("cfd_u_mse_sparse", "cfd_v_mse_sparse")
+                            if name in neutral_metrics
+                        }
+                    )
+                    proposal["status"] = pair["status"] = "accepted" if accepted else "rejected"
                     row = {"seed": self.seed, "block": block, **candidate.to_record(), **decision,
                         "target_before": target_before, "neutral_target_after": target_neutral,
                         "candidate_target_after": target_action, "guard_neutral": neutral_metrics,
                         "guard_candidate": action_metrics, "effectiveness_before": memory_before,
+                        "observation_changes": pair["observation_changes"],
                         "allocation_before": pre["allocation"], "allocation_candidate": ctrl.state.to_record(),
                         "rollback_executed": not accepted, "probe_steps": probe}
                     if accepted:
@@ -364,11 +406,18 @@ class RevisionTrainer(VARAV2Trainer):
                         self.restore(neutral)
                         row["rollback_model_sha256"] = state_hash(self.model.state_dict())
                         row["neutral_model_sha256"] = state_hash(neutral["model"])
-                        assert row["rollback_model_sha256"] == row["neutral_model_sha256"]
+                        row["rollback_state_sha256"] = state_hash(self.snapshot())
+                        row["neutral_state_sha256"] = state_hash(neutral)
+                        if row["rollback_state_sha256"] != row["neutral_state_sha256"]:
+                            raise RuntimeError("Neutral rollback state restoration failed")
                     row["allocation_after"] = ctrl.state.to_record()
                     self.decisions.append(row)
                     self.flush()
+                    self._progress("accepted" if accepted else "rejected", block)
                     if accepted:
+                        for remaining in proposal_ids.values():
+                            if self.proposals[remaining]["status"] == "shortlisted":
+                                self.proposals[remaining]["status"] = "unprobed_after_acceptance"
                         break
                 self.restore(kept)
                 if kept is neutral and rejected:
@@ -379,7 +428,10 @@ class RevisionTrainer(VARAV2Trainer):
                         f"{row['variable']}|{row['patch_id']}|{row['action_type']}", 1.))
                     row["trust_radius_after"] = ctrl.trust_radius
                 self.work["retained_probe_steps"] += probe
+                self.compute_tracker.record_rollback_steps(probe * (len(rejected) + int(kept is not neutral)))
                 self.compute_tracker.record_applied_optimizer_steps(probe)
+                self._record_retained_batch(kept_batch, pre["step"])
+                self._progress("retained_probe", block)
                 self._train_v2_steps(kept_batch, cfg["block_steps"] - probe, block, "continuation")
                 self._log_state(block)
                 self.flush()
@@ -387,6 +439,7 @@ class RevisionTrainer(VARAV2Trainer):
                       f"committed {self.global_step}/{cfg['total_steps']}", flush=True)
             if self.global_step != cfg["total_steps"] or self.compute_tracker.applied_optimizer_steps != cfg["total_steps"]:
                 raise RuntimeError("Committed budget mismatch")
+            self._progress("final_evaluation", cfg["control_blocks"] - 1)
             final_hash = state_hash(self.model.state_dict())
             # Dense CFD/Ghia are attached only now, after optimization ends.
             self.benchmark = replace(self.benchmark, reference="ghia",
@@ -413,7 +466,7 @@ class RevisionTrainer(VARAV2Trainer):
                 "trajectory_batch_schedule": self.trajectory_batch_schedule,
                 "final_state_rule": "final_committed_adam", "sparse_polish": False,
                 "repair": False, "restore_best": False, "early_stopping": False,
-                "controller_reference_access": False, "guard_active": self.revision_method == "vara_v2_full_guard",
+                "controller_reference_access": False, "guard_active": self._guarded(),
                 "guard_execution": {"proposals": len(self.proposals), "decisions": len(self.decisions),
                     "accepted": self.accepted_interventions, "rejected": self.rejected_interventions,
                     "prefiltered": self.prefiltered_interventions, "probe_pairs": len(self.probe_pairs)},

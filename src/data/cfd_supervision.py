@@ -53,7 +53,7 @@ def build_cavity_cfd_supervision(
     )
     if not path:
         raise ValueError(f"{mode} requires a full-field CFD reference path.")
-    reference = load_full_field_reference(Path(path))
+    reference = load_supervision_reference(Path(path), cfg)
     coords = np.column_stack([reference["x"], reference["y"]])
     eligible = _eligible_mask(coords, bounds, cfg)
     eligible_indices = np.flatnonzero(eligible)
@@ -127,6 +127,16 @@ def build_cavity_cfd_supervision(
         oracle=mode == "full_cfd_oracle",
         sampling_mode=sampling_mode,
     )
+
+
+def load_supervision_reference(path: Path, config: dict[str, Any]) -> dict[str, np.ndarray]:
+    """Load the observation source; the opt-in fixture reads only velocity columns."""
+    if not config.get("velocity_only_npz"):
+        return load_full_field_reference(path)
+    if path.suffix != ".npz" or config.get("include_pressure") or config.get("include_vorticity"):
+        raise ValueError("The velocity-only adapter requires a velocity-only NPZ pool")
+    with np.load(path, allow_pickle=False) as source:
+        return {name: np.asarray(source[name], dtype=float).reshape(-1) for name in ("x", "y", "u", "v")}
 
 
 def _eligible_mask(

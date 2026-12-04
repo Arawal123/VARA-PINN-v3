@@ -1,0 +1,35 @@
+# Deep overlay of lid_cavity_full_guard_2pct_fair.yaml.
+diagnostics:
+  variables:
+    - continuity_residual
+    - momentum_u_residual
+    - momentum_v_residual
+    - raw_momentum_tail
+    - balanced_wall_mismatch
+    - observed_u_mismatch
+    - observed_v_mismatch
+weak_regions:
+  max_active_patches: 7
+data_supervision:
+  velocity_only_npz: true
+training:
+  weights:
+    cfd_velocity_mse: 0.0
+    cfd_u_mse: 3.0
+    cfd_v_mse: 3.0
+controller_v2:
+  guard_metrics:
+    - pde_residual_mean
+    - continuity_residual_mean
+    - momentum_residual_mean
+    - boundary_condition_error
+    - unweighted_physics_validation_loss
+    - cfd_velocity_mse_sparse
+observed_cavity_protocol:
+  primary_metric: velocity_full_rel_l2
+  seeds: [0, 1, 2, 3, 4]
+  methods: [vanilla, vara_v2_region_only, vara_v2_full_guard]
+  eligible_count: 63940
+  selected_count: 1279
+  fixed_scale_floor: 1.0e-12
+  region_top_k: 4

@@ -39,25 +39,35 @@ class WeakRegionDetector:
         self.persistence_cycles = int(persistence_cycles)
         self._history: dict[tuple[str, int], int] = defaultdict(int)
 
-    def detect(self, scores: np.ndarray, diagnostic_names: list[str], patch_grid: object) -> list[WeakRegion]:
-        """Return active weak regions from S[j, r]."""
+    def detect(
+        self, scores: np.ndarray, diagnostic_names: list[str], patch_grid: object,
+        *, update_history: bool = True, support: np.ndarray | None = None,
+    ) -> list[WeakRegion]:
+        """Return active regions; optional support excludes absent coordinates."""
         if scores.size == 0:
             return []
-        denom = scores.sum(axis=0, keepdims=True) + 1e-12
-        confidence = scores / denom
+        supported = np.isfinite(scores) if support is None else support & np.isfinite(scores)
+        supported_scores = np.where(supported, scores, 0.0)
+        denom = supported_scores.sum(axis=0, keepdims=True) + 1e-12
+        confidence = supported_scores / denom
         candidates: list[WeakRegion] = []
         active_keys: set[tuple[str, int]] = set()
 
         for j, name in enumerate(diagnostic_names):
             vals = scores[j]
-            threshold = np.nanpercentile(vals, self.percentile_threshold)
-            idx = np.argsort(vals)[::-1]
+            ids = np.flatnonzero(supported[j])
+            if ids.size == 0:
+                continue
+            threshold = np.percentile(vals[ids], self.percentile_threshold)
+            idx = ids[np.argsort(vals[ids])[::-1]]
             selected = [int(pid) for pid in idx[: self.top_k_per_variable] if vals[pid] >= threshold]
             for pid in selected:
                 key = (name, pid)
                 active_keys.add(key)
-                self._history[key] += 1
-                if self._history[key] < self.persistence_cycles:
+                persistence = self._history.get(key, 0) + int(update_history)
+                if update_history:
+                    self._history[key] = persistence
+                if persistence < self.persistence_cycles:
                     continue
                 patch = patch_grid.get_patch(pid)
                 candidates.append(
@@ -68,12 +78,13 @@ class WeakRegionDetector:
                         confidence=float(confidence[j, pid]),
                         bounds=patch.bounds,
                         suggested_failure_type=_failure_type(name, confidence[j, pid]),
-                        persistence=self._history[key],
+                        persistence=persistence,
                     )
                 )
-        for key in list(self._history):
-            if key not in active_keys:
-                self._history[key] = 0
+        if update_history:
+            for key in self._history:
+                if key not in active_keys:
+                    self._history[key] = 0
 
         candidates.sort(key=lambda wr: (wr.severity, wr.confidence), reverse=True)
         if len(candidates) < self.min_active_patches:
@@ -82,7 +93,9 @@ class WeakRegionDetector:
                 if len(candidates) >= self.min_active_patches:
                     break
                 name = diagnostic_names[int(j)]
-                if any(c.variable == name and c.patch_id == int(pid) for c in candidates):
+                if not supported[j, pid] or any(
+                    c.variable == name and c.patch_id == int(pid) for c in candidates
+                ):
                     continue
                 patch = patch_grid.get_patch(int(pid))
                 candidates.append(
