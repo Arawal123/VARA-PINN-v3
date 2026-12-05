@@ -14,7 +14,7 @@ if str(ROOT) not in sys.path:
 
 from src.pde_generalization.summary import collect_run_summaries, write_standard_outputs
 from src.pde_generalization.trainer import PDEGeneralizationTrainer, SUPPORTED_MODES
-from src.pde_generalization.metrics import primary_metric_name
+from src.pde_generalization.metrics import primary_metric_name, sparse_observation_count
 from src.utils.config import deep_update, load_config
 
 
@@ -61,19 +61,9 @@ def main() -> None:
         else configured_fraction
     )
     if args.sparse_fraction is not None or not args.quick:
-        evaluation = config.get("evaluation", {})
-        grid_size = (
-            int(evaluation.get("nx", 48))
-            * int(evaluation.get("ny", 48))
-            * int(evaluation.get("nt", 11))
-        )
-        config.setdefault("benchmark_params", {})[
-            "sparse_sample_fraction"
-        ] = effective_fraction
-        config.setdefault("training", {})["n_sparse_data"] = (
-            max(1, int(round(grid_size * effective_fraction)))
-            if effective_fraction > 0.0
-            else 0
+        config.setdefault("benchmark_params", {})["sparse_sample_fraction"] = effective_fraction
+        config.setdefault("training", {})["n_sparse_data"] = sparse_observation_count(
+            config.get("evaluation", {}), effective_fraction
         )
     if args.no_sparse_data:
         config.setdefault("training", {})["n_sparse_data"] = 0

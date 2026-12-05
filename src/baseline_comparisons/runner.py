@@ -1,6 +1,7 @@
 """Matched V2 runner. Native physics/evaluation, isolated adaptive policies."""
 from copy import deepcopy
 from contextlib import ExitStack
+from dataclasses import asdict
 from functools import wraps
 from unittest.mock import patch
 from collections import Counter
@@ -97,8 +98,12 @@ class ComparisonRun:
         self.relo = None
         if not resume:
             atomic_json(self.path/'manifest.json',self.fair)
+            effective_controller = dict(self.backend.config["controller_v2"])
+            if self.benchmark != "kovasznay" and self.backend.controller is not None:
+                effective_controller.update(asdict(self.backend.controller.config))
+                effective_controller["rollback_enabled"] = self.backend.rollback_enabled
             atomic_json(self.path/'resolved_config.json',dict(benchmark=cfg,method=method,policy=self.policy,
-                effective_controller=self.backend.config["controller_v2"], step_cap=step_cap, pilot=pilot,
+                effective_controller=effective_controller, step_cap=step_cap, pilot=pilot,
                 native_mode=mode, ablation=KOVASZNAY_ABLATIONS.get(method), work_reference=work_reference))
             torch.save(observations(self.backend,self.benchmark),self.path/'permitted_observations.pt')
         else: self.restore()

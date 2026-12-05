@@ -32,6 +32,27 @@ DEFAULTS = dict(checkpoint_every=5)
 POLICY = dict(checkpoint_every=5, pars_openreview=dict(population=4, generations=2, window=5, objective_points=6))
 
 
+def test_allen_cahn_publication_materializes_and_pairs_507_sparse_observations(tmp_path):
+    cfg = load_config("allen_cahn", 0, "cpu")
+    assert cfg["training"]["n_sparse_data"] == 507
+    assert cfg["controller_v2"]["total_steps"] == 4000
+    vanilla = ComparisonRun(cfg, "vanilla", tmp_path / "vanilla")
+    full = ComparisonRun(cfg, "vara_v2", tmp_path / "full")
+    assert len(vanilla.backend.sparse_coordinates) == len(full.backend.sparse_coordinates) == 507
+    assert vanilla.fair["observation_hash"] == full.fair["observation_hash"]
+    assert load_config("allen_cahn", 999, "cpu", smoke=True)["training"]["n_sparse_data"] == 8
+
+
+def test_legacy_no_guard_exports_actual_controller_flags(tmp_path):
+    cfg = load_config("allen_cahn", 999, "cpu", smoke=True)
+    run = ComparisonRun(cfg, "ac_legacy_no_guard", tmp_path / "legacy", smoke=True)
+    exported = json.loads((run.path / "resolved_config.json").read_text())
+    controller = exported["effective_controller"]
+    assert not controller["counterfactual_probe_enabled"]
+    assert not controller["gradient_prefilter_enabled"]
+    assert not controller["rollback_enabled"]
+
+
 def test_veto_removes_only_component_rejection():
     settings = dict(num_patches=4, guard_metrics=("boundary_condition_error",))
     on = VARAV2Controller(V2ControllerConfig(**settings))

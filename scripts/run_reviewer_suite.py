@@ -316,9 +316,14 @@ def main():
         freeze = freeze_read(args.freeze, args.benchmark, commit, sources, runtime)
     plan = make_plan(args.benchmark, args.stage, args.groups, args.cohort, defaults, commit=commit,
                      sources=sources, runtime=runtime, freeze=freeze)
-    plan["frozen_configs"] = {str(seed): digest(load_config(args.benchmark, seed, args.device, args.stage == "smoke"))
-                              for seed in plan["seeds"]}
+    resolved_configs = {str(seed): load_config(args.benchmark, seed, args.device, args.stage == "smoke")
+                        for seed in plan["seeds"]}
+    plan["frozen_configs"] = {seed: digest(cfg) for seed, cfg in resolved_configs.items()}
+    sparse_key = "n_sparse_data" if args.benchmark == "allen_cahn" else "n_data"
+    plan["sparse_observations_per_seed"] = {seed: cfg["training"][sparse_key]
+                                            for seed, cfg in resolved_configs.items()}
     print(json.dumps({"panels": plan["panels"], "seeds": plan["seeds"], "cost": cost(plan),
+                      "sparse_observations_per_seed": plan["sparse_observations_per_seed"],
                       "availability": {job["arm"]: (job["reason"] or job["availability"]) for job in plan["jobs"]}},
                      indent=2), flush=True)
     if args.dry_run:

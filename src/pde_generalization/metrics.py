@@ -12,6 +12,12 @@ from .benchmarks import Burgers2DBenchmark, ManufacturedBenchmark
 from .residuals import compute_residuals
 
 
+def sparse_observation_count(evaluation: dict[str, Any], fraction: float) -> int:
+    """Resolve a supervision fraction from grid dimensions without reading reference values."""
+    size = int(evaluation.get("nx", 48)) * int(evaluation.get("ny", 48)) * int(evaluation.get("nt", 11))
+    return max(1, int(round(size * fraction))) if fraction > 0.0 else 0
+
+
 def make_evaluation_grid(
     benchmark: ManufacturedBenchmark,
     nx: int,
