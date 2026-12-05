@@ -5,7 +5,7 @@ from copy import deepcopy
 import math
 import statistics
 
-from .registry import METHODS
+from .registry import ADAPTIVE, METHODS
 from .statistics import holm, paired_effect
 
 PRIMARY_METRIC = {"allen_cahn": "allen_cahn_u_rel_l2", "kovasznay": "velocity_rel_l2"}
@@ -54,6 +54,7 @@ DEFAULT_OVERRIDES = {
     "relobralo_legacy": {"temperature": .1, "alpha": .999, "random_lookback_probability": .999},
 }
 REFERENCES = {"wall_time": "time_vara_v2", "operators": VANILLA}
+PRESET_CONTROLS = ADAPTIVE - {GOLD}
 
 
 def arm_method(arm):
@@ -77,7 +78,7 @@ def make_plan(benchmark, stage, groups, cohort, defaults, *, commit, sources, ru
         panel = {}
         methods = list(dict.fromkeys(arm_method(a) for group in GROUPS[benchmark].values() for a in group))
         for method in methods:
-            if method == EXTRA or METHODS[method]["status"] == "blocked":
+            if method in PRESET_CONTROLS or method == EXTRA or METHODS[method]["status"] == "blocked":
                 continue
             panel[method] = [method + "--default"]
             if method in ALTERNATIVES:
@@ -131,7 +132,7 @@ def pilot_selection(plan, rows, smoke=False):
         if control.get("status") != "COMPLETE":
             raise ValueError("A complete Vanilla diagnostic baseline is required for each development seed")
         scales[seed] = {k: max(v, 1e-12) for k, v in control["summary"]["pilot_scales"].items()}
-    for method, panel in plan["panels"].items():
+    for method, panel in sorted(plan["panels"].items()):
         ranked = []
         for position, arm in enumerate(panel["arms"]):
             results = []
@@ -161,6 +162,8 @@ def pilot_selection(plan, rows, smoke=False):
         wall_seconds=seconds, tried=attempted, normalization_scales=scales,
         methods_without_finite_complete_candidate=sorted(set(plan["panels"]) - set(selections)),
         unspent_retained_step_allowance=unspent,
+        preset_controls_without_tuning=sorted({arm_method(a) for arms in GROUPS[plan["benchmark"]].values()
+                                               for a in arms} & PRESET_CONTROLS),
         criterion="Mean over common diagnostic pointwise MSE channels divided by seed-specific initial Vanilla MSE; minimize the mean over development seeds. Default first on exact ties. A failed or incomplete setting is ineligible.",
         smoke=smoke)
 

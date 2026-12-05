@@ -22,7 +22,7 @@ import yaml
 
 from src.baseline_comparisons.protocol import load_config, source_hashes, verify_pair
 from src.baseline_comparisons.reviewer_protocol import (
-    COHORTS, DEVELOPMENT_SEEDS, GROUPS, EXTRA, GOLD, PILOT_STEPS,
+    COHORTS, DEVELOPMENT_SEEDS, GROUPS, EXTRA, PILOT_STEPS, PRESET_CONTROLS,
     make_plan, pilot_selection, report,
 )
 from src.baseline_comparisons.registry import ADAPTIVE
@@ -119,7 +119,7 @@ def run_jobs(root, plan, freeze):
         slot = root / "runs" / f"seed_{seed}" / arm
         if job["availability"] == "blocked":
             record.update(status="UNAVAILABLE", reason=job["reason"])
-        elif freeze and (job["method"] != EXTRA and job["method"] not in freeze["selected"]):
+        elif freeze and job["method"] not in {*PRESET_CONTROLS, EXTRA, *freeze["selected"]}:
             record.update(status="UNAVAILABLE", reason="No complete finite paired development setting")
         elif job["work_dependency"] and (not dependency or dependency["status"] != "COMPLETE"):
             record.update(status="INCOMPLETE", reason="The full V2 audited work dependency is incomplete")
