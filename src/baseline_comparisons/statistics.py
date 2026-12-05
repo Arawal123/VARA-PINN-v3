@@ -21,13 +21,21 @@ def paired_effect(reference, competitor, seed=20261010, resamples=20000):
     observed=abs(d.mean())
     null=np.array([abs(np.mean(d*np.array(signs))) for signs in product((-1,1),repeat=len(d))])
     nonzero=d[d!=0]
+    relative = np.divide(-d, b, out=np.zeros_like(d), where=b != 0)
+    defined = b != 0
+    sd = float(d.std(ddof=1))
     from math import comb
     n=len(nonzero);small=min(int((nonzero<0).sum()),int((nonzero>0).sum()))
     sign_p=min(1.,2*sum(comb(n,k) for k in range(small+1))/2**n) if n else 1.
     return dict(reference=describe(a),competitor=describe(b),paired_absolute_changes=d.tolist(),
-        paired_relative_changes=np.divide(d,b,out=np.full_like(d,np.nan),where=b!=0).tolist(),
+        paired_relative_changes=[-float(value) if valid else None for value, valid in zip(relative, defined)],
+        seedwise_percent_gains=[100 * float(value) if valid else None for value, valid in zip(relative, defined)],
+        mean_seedwise_percent_gain=100 * float(relative[defined].mean()) if defined.any() else None,
+        valid_percent_denominators=int(defined.sum()),
+        ratio_of_means=float(a.mean()/b.mean()) if b.mean() != 0 else None,
+        paired_cohen_dz=float(d.mean()/sd) if sd else None,
         effect_mean=float(d.mean()),bootstrap_ci=np.quantile(samples,[.025,.975]).tolist(),
-        exact_sign_flip_p=float(np.mean(null>=observed-1e-15)),exact_sign_test_p=sign_p,
+        exact_sign_flip_p=float(np.mean(null>=observed-8*np.finfo(float).eps*max(observed, float(np.abs(d).mean())))),exact_sign_test_p=sign_p,
         favorable=int((d<0).sum()),unfavorable=int((d>0).sum()),ties=int((d==0).sum()))
 
 

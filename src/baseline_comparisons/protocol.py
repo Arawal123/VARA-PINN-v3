@@ -47,7 +47,7 @@ def observations(backend, benchmark):
 
 def source_hashes():
     paths = sorted(set(ROOT.glob('src/**/*.py')) |
-                   set(ROOT.glob('scripts/*v2_modern_comparisons.py')) |
+                   set(ROOT.glob('scripts/*v2_modern_comparisons.py')) | set(ROOT.glob('scripts/*reviewer_suite*.py')) |
                    {ROOT/'scripts/run_v2_modern_comparisons.py',
                     ROOT/'configs/baseline_comparisons/methods.yaml',
                     ROOT/'scripts/run_kovasznay_v2_publication.py',

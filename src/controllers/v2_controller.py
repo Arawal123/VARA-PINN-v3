@@ -79,6 +79,7 @@ class V2ControllerConfig:
     action_memory_enabled: bool = True
     variable_awareness_enabled: bool = True
     guard_metrics: tuple[str, ...] = ALLOWED_GUARD_METRICS
+    component_guard_veto_enabled: bool = True
 
     @classmethod
     def from_dict(cls, data: dict[str, Any], num_patches: int) -> "V2ControllerConfig":
@@ -116,6 +117,7 @@ class V2ControllerConfig:
                 data.get("variable_awareness_enabled", True)
             ),
             guard_metrics=tuple(data.get("guard_metrics", ALLOWED_GUARD_METRICS)),
+            component_guard_veto_enabled=bool(data.get("component_guard_veto_enabled", True)),
         )
 
 
@@ -178,12 +180,16 @@ class V2Candidate:
     predicted_guard_damage: float = 0.0
     rank_score: float = 0.0
     prefiltered: bool = False
+    split_local_budget: bool = False
 
     def key(self) -> str:
         return f"{self.variable}|{self.patch_id}|{self.action_type}"
 
     def to_record(self) -> dict[str, Any]:
-        return asdict(self)
+        record = asdict(self)
+        if not self.split_local_budget:
+            record.pop("split_local_budget")
+        return record
 
 
 class VARAV2Controller:
@@ -333,6 +339,15 @@ class VARAV2Controller:
             )
         if candidate.action_type in {"local_loss", "joint"}:
             loss_radius = radius if candidate.action_type == "local_loss" else 0.5 * radius
+            if candidate.split_local_budget and candidate.loss_names:
+                # Cap the total by the room available to every eligible channel.
+                rooms = []
+                for name in candidate.loss_names:
+                    current = self.state.multiplier(name)
+                    rooms.append(min(self.config.multiplier_max - current[candidate.patch_id],
+                        float((np.delete(current, candidate.patch_id) - self.config.multiplier_min).sum())))
+                loss_radius = max(0.0, min(loss_radius / len(rooms),
+                    2.0 * min(rooms) / self.state.num_patches))
             for loss_name in candidate.loss_names:
                 current = self.state.multiplier(loss_name)
                 self.state.loss_multipliers[loss_name] = _redistribute_multiplier_mass(
@@ -382,7 +397,9 @@ class VARAV2Controller:
             change <= max(self.config.noise_floor, guard_noise[name])
             for name, change in guard_changes.items()
         )
-        accepted = observed > max(self.config.noise_floor, noise) and guard_ok
+        target_passed = observed > max(self.config.noise_floor, noise)
+        bypass = comparison_mode == "counterfactual" and not self.config.component_guard_veto_enabled
+        accepted = target_passed and (guard_ok or bypass)
         predicted = max(candidate.predicted_target_improvement, self.config.noise_floor)
         reward_ratio = observed / predicted
         decision = {
@@ -401,6 +418,8 @@ class VARAV2Controller:
                 else "pareto_guard_violation"
             ),
         }
+        if bypass:
+            decision["veto_bypassed"] = bool(target_passed and not guard_ok)
         if update_state:
             self._update_after_decision(candidate, accepted, reward_ratio, decision)
         else:

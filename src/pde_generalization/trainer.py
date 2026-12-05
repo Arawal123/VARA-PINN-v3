@@ -332,10 +332,12 @@ class PDEGeneralizationTrainer:
         candidate_snapshot = self._diagnose()
         candidate_metrics = self._controller_metrics(candidate_snapshot)
 
+        neutral_target = self._candidate_score(candidate, neutral_snapshot)
+        candidate_target = self._candidate_score(candidate, candidate_snapshot)
         accepted, decision = self.controller.evaluate(
             candidate,
-            self._candidate_score(candidate, neutral_snapshot),
-            self._candidate_score(candidate, candidate_snapshot),
+            neutral_target,
+            candidate_target,
             neutral_metrics,
             candidate_metrics,
             target_threshold=float(
@@ -350,6 +352,10 @@ class PDEGeneralizationTrainer:
             ),
             comparison_mode="counterfactual",
         )
+        if getattr(self, "comparison_progress", None) is not None:
+            decision.update(neutral_target=neutral_target, candidate_target=candidate_target,
+                            neutral_metrics=neutral_metrics, candidate_metrics=candidate_metrics,
+                            probe_steps=probe_steps)
         if accepted:
             self.accepted_interventions += 1
             kept_batch = candidate_batch
@@ -441,6 +447,10 @@ class PDEGeneralizationTrainer:
             )
             self.optimizer.step()
             self.optimizer_step_calls += 1
+            progress = getattr(self, "comparison_progress", None)
+            if progress is not None:
+                probing = phase.endswith(("_neutral_probe", "_candidate_probe"))
+                progress(self.applied_optimizer_steps + (0 if probing else local_step + 1), phase)
             rows.append(
                 {
                     "local_step": local_step + 1,

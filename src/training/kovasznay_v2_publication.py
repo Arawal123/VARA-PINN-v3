@@ -154,7 +154,7 @@ class KovasznayV2PublicationTrainer(VARAV2Trainer):
     def _make_probe_batch(self):
         return {}  # Scaffold hook: create isolated, labeled diagnostic pools below.
 
-    def __init__(self, cfg, mode, output_dir, resume=False):
+    def __init__(self, cfg, mode, output_dir, resume=False, *, ablation=None):
         validate_config(cfg)
         if mode not in {"vanilla", "vara_v2"}:
             raise ValueError(mode)
@@ -169,8 +169,13 @@ class KovasznayV2PublicationTrainer(VARAV2Trainer):
         effective["experiments"] = {"root": str(output), "flat_layout": True}
         super().__init__(effective, mode="vara_v2")
         self.mode = mode
+        if ablation not in (None, "region_only", "sampling_only", "local_loss_only", "guard_veto_off"):
+            raise ValueError(f"Unknown Kovasznay ablation {ablation}")
+        self.ablation = ablation
+        if ablation == "guard_veto_off":
+            self.v2_controller.config.component_guard_veto_enabled = False
         self.run_dir = output
-        self.cfg_hash = digest(protocol_config(cfg))
+        self.cfg_hash = digest(protocol_config(cfg) if ablation is None else (protocol_config(cfg), ablation))
         torch.use_deterministic_algorithms(True, warn_only=False)
         if torch.cuda.is_available():
             torch.backends.cuda.matmul.allow_tf32 = False
@@ -252,7 +257,9 @@ class KovasznayV2PublicationTrainer(VARAV2Trainer):
         return self._resample_v2_batch({}, np.empty((0,2)))
 
     def pointwise(self, batch):
-        r = navier_stokes_residuals(self.model,batch["xy_f"],nu=self.benchmark.nu,steady=True)
+        numeric = getattr(self, "comparison_operator", None)
+        r = (numeric(self.model, batch["xy_f"], self.benchmark.nu) if numeric else
+             navier_stokes_residuals(self.model,batch["xy_f"],nu=self.benchmark.nu,steady=True))
         terms = {"momentum_u":r["f_u"].square(), "momentum_v":r["f_v"].square(), "continuity":r["f_c"].square()}
         terms["pde"] = sum(terms.values())
         terms["bc"] = (self.model(batch["xy_bc"])[:,:2]-batch["boundary_uv"]).square().sum(1,keepdim=True)
@@ -305,6 +312,10 @@ class KovasznayV2PublicationTrainer(VARAV2Trainer):
                 "probe_optimizer_calls":sum(r["phase"] in {"neutral_probe","candidate_probe"} for r in steps)}
 
     def _progress(self, phase):
+        callback = getattr(self, "comparison_progress", None)
+        if callback is not None:
+            callback(self.global_step, phase)
+            return
         total=self.config["controller_v2"]["total_steps"]
         elapsed=self.elapsed_previous+time.perf_counter()-self._start_clock
         row={"step":self.global_step,"total_steps":total,"phase":phase,"seed":self.seed,"mode":self.mode,
@@ -335,7 +346,8 @@ class KovasznayV2PublicationTrainer(VARAV2Trainer):
             rows.append(row)
             if retained:
                 self.global_step+=1; row={**row,"step":self.global_step}; self.trajectory.append(row)
-            if self.global_step%self.config["publication"]["progress_every"]==0 or len(rows)==count:
+            if (getattr(self, "comparison_progress", None) is not None or
+                    self.global_step % self.config["publication"]["progress_every"] == 0 or len(rows) == count):
                 self._progress(phase)
         return rows
 
@@ -378,7 +390,12 @@ class KovasznayV2PublicationTrainer(VARAV2Trainer):
         results={}
         for c in candidates:
             pointwise=self.pointwise(self.diag_batch)
-            target=self._candidate_probe_loss(c,pointwise)
+            if self.ablation == "region_only":
+                from src.baseline_comparisons.region_policy import pooled_local_loss
+                from src.training.vara_v2_trainer import LOSS_COORD_SOURCE
+                target = pooled_local_loss(c, pointwise, self.diag_batch, self.patch_grid, LOSS_COORD_SOURCE)
+            else:
+                target=self._candidate_probe_loss(c,pointwise)
             # Omit duplicate aggregate PDE and configured global scalar weights.
             guard=sum(v.mean() for k,v in pointwise.items() if k!="pde")
             parameters=list(self.model.parameters())
@@ -455,6 +472,51 @@ class KovasznayV2PublicationTrainer(VARAV2Trainer):
         self.allocations.append({"block":block,"step":self.global_step,"trust_radius":self.v2_controller.trust_radius,
             "effectiveness":clean(self.v2_controller.effectiveness),**self.v2_controller.state.to_record()})
 
+    def _rank_publication_candidates(self, names, raw, norm, metrics):
+        mapping = {
+            "continuity_residual": "continuity", "momentum_u_residual": "momentum_u",
+            "momentum_v_residual": "momentum_v", "boundary_mismatch": "bc",
+            "sparse_u_mismatch": "u", "sparse_v_mismatch": "v", "sparse_p_mismatch": "p",
+        }
+        region_only = self.ablation == "region_only"
+        if region_only:
+            from src.baseline_comparisons.region_policy import pooled_severity
+            names, norm = ["pooled_region"], pooled_severity(norm)[None, :]
+        self.v2_controller.update_history(names, norm, metrics)
+        regions = self.weak_detector.detect(norm, names, self.patch_grid, neutral_ties=True) if region_only else (
+            self.weak_detector.detect(norm, names, self.patch_grid))
+        candidates = self.v2_controller.candidates(regions)
+        if self.ablation in {"sampling_only", "local_loss_only"} and candidates:
+            action = "sampling" if self.ablation == "sampling_only" else "local_loss"
+            # Convert the secondary joint proposal to the arm's legal action.
+            candidates = [c for i, c in enumerate(candidates) if c.action_type == action or i >= 3]
+            for candidate in candidates:
+                candidate.action_type = action
+        for candidate in candidates:
+            if region_only:
+                candidate.loss_names = self._eligible_region_losses(candidate.patch_id)
+                candidate.split_local_budget = True
+            else:
+                candidate.loss_names = [mapping[candidate.variable]]
+        return regions, self.v2_controller.rank(candidates, self._influence(candidates))
+
+    def _eligible_region_losses(self, patch):
+        names = ["continuity", "momentum_u", "momentum_v"]
+        for coordinates, additional in ((self.fixed_bc, ["bc"]), (self.fixed_data, ["u", "v", "p"])):
+            if torch.any(self.patch_grid.assign_torch(coordinates) == patch):
+                names.extend(additional)
+        return names
+
+    def _proposal_targets(self, candidate, before_raw, neutral, action):
+        nn, nr = neutral
+        an, ar = action
+        if self.ablation != "region_only":
+            return self._candidate_score(candidate, nr, nn), self._candidate_score(candidate, ar, an)
+        from src.baseline_comparisons.region_policy import common_channel_scales, pooled_severity
+        scale = common_channel_scales(before_raw)[:, None]
+        patch = candidate.patch_id
+        return pooled_severity(nr / scale)[patch], pooled_severity(ar / scale)[patch]
+
     def train_protocol(self,stop_after_block=None,force_reject=False):
         if force_reject and not self.config["publication"]["smoke"]:
             raise ValueError("Forced rejection is restricted to labeled CPU regression fixtures")
@@ -467,14 +529,7 @@ class KovasznayV2PublicationTrainer(VARAV2Trainer):
             active=[]
             if self.mode=="vara_v2" and not self.config["publication"]["disabled_candidates"]:
                 names,raw,norm,metrics=self._diagnose("before",block)
-                self.v2_controller.update_history(names,norm,metrics)
-                regions=self.weak_detector.detect(norm,names,self.patch_grid)
-                candidates=self.v2_controller.candidates(regions)
-                mapping={"continuity_residual":["continuity"],"momentum_u_residual":["momentum_u"],
-                         "momentum_v_residual":["momentum_v"],"boundary_mismatch":["bc"],
-                         "sparse_u_mismatch":["u"],"sparse_v_mismatch":["v"],"sparse_p_mismatch":["p"]}
-                for candidate in candidates: candidate.loss_names=mapping[candidate.variable]
-                ranked=self.v2_controller.rank(candidates,self._influence(candidates))
+                regions,ranked=self._rank_publication_candidates(names,raw,norm,metrics)
                 self._event("ranked_candidates",block=block,weak_regions=[vars(x) for x in regions],candidates=[x.to_record() for x in ranked])
                 for candidate in ranked:
                     if candidate.prefiltered:
@@ -494,7 +549,7 @@ class KovasznayV2PublicationTrainer(VARAV2Trainer):
                 self.v2_controller.apply(candidate);action_batch=self.initial_batch()
                 action_rows=self._train(action_batch,c["probe_steps"],"candidate_probe",False)
                 an,ar,_,am=self._diagnose("candidate",block);action=self._snapshot()
-                bt=self._candidate_score(candidate,nr,nn);at=self._candidate_score(candidate,ar,an)
+                bt,at=self._proposal_targets(candidate,raw,(nn,nr),(an,ar))
                 accepted,d=self.v2_controller.evaluate(candidate,bt,at,nm,am,
                     target_threshold=c["counterfactual_target_margin"],guard_threshold=c["counterfactual_guard_margin"],
                     comparison_mode="counterfactual",update_state=False)

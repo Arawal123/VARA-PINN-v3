@@ -39,7 +39,7 @@ class WeakRegionDetector:
         self.persistence_cycles = int(persistence_cycles)
         self._history: dict[tuple[str, int], int] = defaultdict(int)
 
-    def detect(self, scores: np.ndarray, diagnostic_names: list[str], patch_grid: object) -> list[WeakRegion]:
+    def detect(self, scores: np.ndarray, diagnostic_names: list[str], patch_grid: object, *, neutral_ties=False) -> list[WeakRegion]:
         """Return active weak regions from S[j, r]."""
         if scores.size == 0:
             return []
@@ -51,7 +51,7 @@ class WeakRegionDetector:
         for j, name in enumerate(diagnostic_names):
             vals = scores[j]
             threshold = np.nanpercentile(vals, self.percentile_threshold)
-            idx = np.argsort(vals)[::-1]
+            idx = np.argsort(-vals, kind="stable") if neutral_ties else np.argsort(vals)[::-1]
             selected = [int(pid) for pid in idx[: self.top_k_per_variable] if vals[pid] >= threshold]
             for pid in selected:
                 key = (name, pid)
@@ -77,7 +77,9 @@ class WeakRegionDetector:
 
         candidates.sort(key=lambda wr: (wr.severity, wr.confidence), reverse=True)
         if len(candidates) < self.min_active_patches:
-            flat = np.dstack(np.unravel_index(np.argsort(scores.ravel())[::-1], scores.shape))[0]
+            order = (np.argsort(-scores.ravel(), kind="stable") if neutral_ties else
+                     np.argsort(scores.ravel())[::-1])
+            flat = np.dstack(np.unravel_index(order, scores.shape))[0]
             for j, pid in flat:
                 if len(candidates) >= self.min_active_patches:
                     break

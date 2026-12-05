@@ -22,7 +22,7 @@ def verify_study(root):
             inventory=folder/'artifact_manifest.json'
             if not inventory.exists():raise ValueError(f'Missing integrity manifest: {folder}')
             files=json.loads(inventory.read_text())
-            actual={str(p.relative_to(folder)) for p in folder.rglob('*') if p.is_file() and
+            actual={p.relative_to(folder).as_posix() for p in folder.rglob('*') if p.is_file() and
                     p.name!='artifact_manifest.json' and not p.name.endswith('.tmp')}
             if actual!=set(files):raise ValueError('Artifact manifest does not cover exact file set')
             for name,sha in files.items():

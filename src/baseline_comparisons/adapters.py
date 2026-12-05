@@ -77,3 +77,34 @@ class QuadraticAttention:
         with torch.no_grad():
             for n,p in self.masks.items(): p.copy_(state['masks'][n])
         self.optimizer.load_state_dict(state['optimizer'])
+
+
+class HistoricalAttention(QuadraticAttention):
+    """Legacy Table 10 softplus PDE/BC attention, reset at each new batch."""
+    def __init__(self, pointwise, lr=.01, maximum=20., logit_limit=8.):
+        self.masks = {n: torch.nn.Parameter(torch.zeros_like(pointwise[n])) for n in ("pde", "bc")}
+        self.optimizer = torch.optim.Adam(self.masks.values(), lr=lr, maximize=True)
+        self.maximum, self.logit_limit = maximum, logit_limit
+
+    def reduce(self, pointwise):
+        from src.losses.modern_baselines import positive_attention
+        return {n: (positive_attention(self.masks[n], self.maximum) * v).mean()
+                if n in self.masks else v.mean() for n, v in pointwise.items()}
+
+    def clamp(self):
+        with torch.no_grad():
+            for logits in self.masks.values():
+                logits.clamp_(-self.logit_limit, self.logit_limit)
+
+
+def inverse_gradient_weights(terms, parameters, base, current, ema=.9, minimum=.05, maximum=20.):
+    from src.losses.modern_baselines import loss_gradient_norm
+    names = [name for name in terms if base.get(name, 0.) > 0]
+    norms = {name: loss_gradient_norm(terms[name], parameters) for name in names}
+    if not norms or any(not 0 <= value < float("inf") for value in norms.values()):
+        raise FloatingPointError("Invalid historical gradient norms")
+    target = sum(norms.values()) / len(norms)
+    proposed = {n: min(maximum, max(minimum, target / max(norm, 1e-12)))
+                for n, norm in norms.items()}
+    scale = sum(base[n] for n in names) / sum(proposed.values())
+    return {n: ema * current[n] + (1 - ema) * scale * proposed[n] for n in names}
